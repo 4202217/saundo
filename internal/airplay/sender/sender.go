@@ -354,6 +354,7 @@ type Sender struct {
 	startWaitUntil time.Time
 
 	clockStart    time.Time
+	media         mediaClock
 	startTs       uint64
 	framesSent    uint64
 	latency       uint32
@@ -826,18 +827,10 @@ func ntpAt(t time.Time) uint64 {
 }
 
 // elapsedFrames is the number of 44.1 kHz frames since the shared start epoch,
-// and zero before it. The split keeps the multiply inside uint64: whole
-// seconds times 44100 overflows only after millions of years, where the
-// un-split nanosecond product wrapped after 4.84 days. The result matches the
-// old floor(ns * 44100 / 1e9) exactly for durations that did not overflow.
+// and zero before it. The media clock decides the rate: the receiver's own PTP
+// clock when the session has one, the local monotonic clock otherwise.
 func (s *Sender) elapsedFrames(t time.Time) uint64 {
-	if s.clockStart.IsZero() || t.Before(s.clockStart) {
-		return 0
-	}
-	d := t.Sub(s.clockStart)
-	whole := uint64(d / time.Second)
-	frac := uint64(d % time.Second)
-	return whole*raopRate + frac*raopRate/1_000_000_000
+	return s.media.elapsedFrames(t, s.clockStart, s.ptpClock)
 }
 
 // mediaRTP maps a local instant to the RTP timestamp that plays then, anchored

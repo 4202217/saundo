@@ -1,4 +1,4 @@
-<!-- reviewed-through: 2026-11-26 -->
+<!-- reviewed-through: 2026-11-27 -->
 
 # AirPlay 2 wire protocol
 
@@ -222,7 +222,9 @@ HomePod software 27 and macOS receivers keep their own PTP grandmaster and silen
 - The receiver's PTP clock is boot-relative, not Unix epoch; only the measured offset matters.
 - The handshake deadline extends to 30 seconds while waiting for the clock: after a 30-minute session the receiver needed more than 10 seconds to re-establish PTP.
 
-A session may hold any number of standalone PTP receivers. Their followers share one UDP 319/320 socket pair (`ptp.Followers`): replies are demultiplexed by source IPv4 address, each peer keeps its own source identity, offset, and readiness, and every subscription and delay request carries the same sender clock ID. Each member's stream SETUP waits for that member's clock. Each receiver still maps the shared RTP timeline onto its own clock, so two standalone HomePods align only as well as their two grandmasters; the live two-HomePod run decides whether that is good enough.
+A session may hold any number of standalone PTP receivers. Their followers share one UDP 319/320 socket pair (`ptp.Followers`): replies are demultiplexed by source IPv4 address, each peer keeps its own source identity, offset, and readiness, and every subscription and delay request carries the same sender clock ID. Each member's stream SETUP waits for that member's clock. Each receiver maps its own RTP timeline onto its own clock, and each sender's pacer follows that same clock, so a standalone receiver's buffer no longer drifts against the host; the resampler correction below keeps the members' content rates equal.
+
+The media timeline follows the receiver's clock, not the host clock. Each member's pacer advances its RTP frame count on that receiver's own PTP timeline; a PTP master session is unchanged because its receivers are slaved to the sender's clock, and an NTP member keeps the local timeline because an NTP receiver follows the host wall clock. The sender's resampler also corrects the capture rate so every member consumes the capture stream at the same rate, which keeps a combo's channels content-aligned while each receiver's buffer stays level. Measured on 2026-11-27: two HomePods' clocks ran 46 and 29 ppm faster than the host, and a host-paced timeline drained their realtime jitter buffers until the stream crackled after about 45 minutes at the 200 ms preset (the receiver reports 69 ms of its own latency); a reconnect restored the buffer.
 
 Sync packets are 28 bytes, every 100 ms:
 

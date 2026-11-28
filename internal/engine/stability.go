@@ -96,6 +96,9 @@ type sessionStability struct {
 	sendErrors    counterWindow
 	encryptErrors counterWindow
 	recent        stabilityCounts
+	clockAt       time.Time
+	capAt         time.Time
+	capFrames     uint64
 }
 
 // observe folds the transport's current counters into the windows and
@@ -127,6 +130,58 @@ func (s *sessionStability) observe(now time.Time, members []sender.Stats, droppe
 // belonged to the transport that just ended.
 func (s *sessionStability) reset() { *s = sessionStability{} }
 
+// clockDiagEvery is how often a streaming session logs its clock picture. The
+// PTP offset is boot-relative and huge, so only its slope matters: a linear
+// slope is the rate difference between this host's media clock and the
+// receiver's own clock, which slowly drains the receiver's jitter buffer. The
+// member ring level shows the separate capture-versus-pacer balance.
+const clockDiagEvery = 30 * time.Second
+
+// logClockDiag writes one clock line per interval while streaming, so a
+// session that starts crackling after tens of minutes can be dated against a
+// measured clock drift instead of a guess. The cushion is the sender's real
+// content buffer (resampler staging plus ring); the controller holds it near
+// the start cushion.
+func (e *Engine) logClockDiag(now time.Time) {
+	if !e.stability.clockAt.IsZero() && now.Sub(e.stability.clockAt) < clockDiagEvery {
+		return
+	}
+	e.stability.clockAt = now
+	// The capture delivery rate over the interval: below ~48000 fps means the
+	// source or the endpoint is starving the sender, above means a burst.
+	capFPS := -1.0
+	if e.capture != nil {
+		frames := e.capture.Stats().Frames
+		if !e.stability.capAt.IsZero() {
+			if dt := now.Sub(e.stability.capAt).Seconds(); dt > 0 {
+				capFPS = float64(frames-e.stability.capFrames) / dt
+			}
+		}
+		e.stability.capAt, e.stability.capFrames = now, frames
+	}
+	members := e.tr.Stats()
+	peers := e.tr.PTPPeers()
+	if len(peers) == len(members) {
+		for i, p := range peers {
+			e.logf("clock: %s ptp offset %.6f s ready=%v cushion=%d frames corr=%.0f ppm media=%d cap=%.0f fps underruns=%d",
+				p.Name, p.OffsetMS/1000, p.Ready, members[i].CushionFrames, members[i].CushionCorrPPM,
+				members[i].FramesSent, capFPS, members[i].Underruns)
+		}
+		return
+	}
+	for _, p := range peers {
+		e.logf("clock: %s ptp offset %.6f s ready=%v cap=%.0f fps", p.Name, p.OffsetMS/1000, p.Ready, capFPS)
+	}
+	for i, st := range members {
+		name := ""
+		if i < len(e.plan.members) {
+			name = e.plan.members[i].device.Name
+		}
+		e.logf("clock: %s cushion=%d frames corr=%.0f ppm media=%d underruns=%d",
+			name, st.CushionFrames, st.CushionCorrPPM, st.FramesSent, st.Underruns)
+	}
+}
+
 // statsDue reports whether the streaming session should publish its
 // diagnostics now. The window needs a publish after trouble ages out, so this
 // timer is what turns 有卡顿 back into 良好 without another engine event.
@@ -139,6 +194,7 @@ func (e *Engine) statsDue(now time.Time) bool {
 		return false
 	}
 	e.statsAt = now.Add(stabilityPublishEvery)
+	e.logClockDiag(now)
 	return true
 }
 

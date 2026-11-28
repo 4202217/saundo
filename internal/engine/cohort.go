@@ -522,6 +522,31 @@ func (c *cohortTransport) PTP() (active, ready bool, offsetMS float64) {
 	return true, ready, 0
 }
 
+// PTPPeers reports each timed member's own receiver clock. Followers keep one
+// grandmaster per receiver, so their offsets drift independently; master
+// mode's receivers share the local master clock, so their offset is zero.
+func (c *cohortTransport) PTPPeers() []PTPPeer {
+	var out []PTPPeer
+	for _, m := range c.members {
+		if !m.ptpTimed {
+			continue
+		}
+		if c.followers != nil {
+			clock := c.followers.ClockFor(m.device.Host)
+			if clock == nil {
+				continue
+			}
+			st := clock.Stats()
+			out = append(out, PTPPeer{Name: m.device.Name, Ready: st.Ready, OffsetMS: st.OffsetNS / 1e6})
+			continue
+		}
+		if c.master != nil {
+			out = append(out, PTPPeer{Name: m.device.Name, Ready: c.master.Ready(m.device.Host)})
+		}
+	}
+	return out
+}
+
 func (c *cohortTransport) Stats() []sender.Stats {
 	stats := make([]sender.Stats, 0, len(c.members))
 	for _, m := range c.members {

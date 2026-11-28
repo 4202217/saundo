@@ -11,8 +11,13 @@ const maxStagingFrames = 8192
 // Linear resamples one stream. It is not safe for concurrent use.
 type Linear struct {
 	inputRate int
-	phase     float64
-	in        []int16
+	// rate is the effective source rate the step derives from. It drifts from
+	// the nominal inputRate once a caller applies a measured rate: the real
+	// producer rate, not the mix-format label, decides how many frames arrive
+	// per second.
+	rate  float64
+	phase float64
+	in    []int16
 }
 
 // NewLinear returns a resampler for the given input rate. A non-positive rate
@@ -34,10 +39,25 @@ func (r *Linear) SetInputRate(rate int) {
 		r.in = r.in[:0]
 	}
 	r.inputRate = rate
+	r.rate = float64(rate)
 }
 
 // InputRate reports the configured source rate.
 func (r *Linear) InputRate() int { return r.inputRate }
+
+// SetRate applies a measured source rate without resetting the interpolation.
+// A rate correction is a small step change on the same stream: resetting the
+// phase or dropping the staging would itself put an audible seam into the
+// audio. A non-positive rate is ignored, so a broken measurement changes
+// nothing.
+func (r *Linear) SetRate(rate float64) {
+	if rate > 0 {
+		r.rate = rate
+	}
+}
+
+// StagedFrames reports the source frames held inside the resampler.
+func (r *Linear) StagedFrames() int { return len(r.in) / 2 }
 
 // Resample fills dst with exactly len(dst)/2 stereo frames at 44100 Hz. pull
 // supplies interleaved source samples and returns how many it wrote; when it
@@ -52,7 +72,7 @@ func (r *Linear) Resample(dst []int16, pull func([]int16) int) int {
 	if want == 0 {
 		return 0
 	}
-	if r.inputRate == RaopRate {
+	if r.rate == RaopRate {
 		n := pull(dst)
 		if frames := n / 2; frames < want {
 			clear(dst[frames*2:])
@@ -60,7 +80,7 @@ func (r *Linear) Resample(dst []int16, pull func([]int16) int) int {
 		return n / 2
 	}
 
-	step := float64(r.inputRate) / float64(RaopRate)
+	step := r.rate / float64(RaopRate)
 
 	stagedFrames := len(r.in) / 2
 	room := maxStagingFrames - stagedFrames

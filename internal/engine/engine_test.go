@@ -127,6 +127,7 @@ func (f *fakeTransport) SetPlaybackState(playing bool) {
 	f.playback = append(f.playback, playing)
 }
 func (f *fakeTransport) PTP() (bool, bool, float64) { return false, false, 0 }
+func (f *fakeTransport) PTPPeers() []PTPPeer        { return nil }
 func (f *fakeTransport) Stats() []sender.Stats      { return f.stats }
 func (f *fakeTransport) DroppedEvents() uint64      { return f.dropped }
 

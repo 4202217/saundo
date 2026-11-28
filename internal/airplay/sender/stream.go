@@ -18,21 +18,32 @@ func (s *Sender) rtpTime32() uint32 {
 	return uint32(uint64(s.latency) + s.framesSent)
 }
 
-// onPacerTick keeps frames on the wire tracking wall clock at 44100 per second.
-// A late tick is repaid in a capped burst so a scheduler stall does not flood
-// the receiver. Ticks that still end behind the target after the burst are
-// counted; a streak of them is the only signal that this host cannot encode
-// and send at realtime.
+// onPacerTick keeps frames on the wire tracking the media clock at 44100
+// frames per second of that clock. The media clock is the receiver's PTP clock
+// when the session has one, so a host crystal that differs from the receiver's
+// does not slowly fill or drain the receiver's jitter buffer. A late tick is
+// repaid in a capped burst so a scheduler stall does not flood the receiver.
+// Ticks that still end behind the target after the burst are counted; a streak
+// of them is the only signal that this host cannot encode and send at realtime.
 func (s *Sender) onPacerTick() {
-	elapsed := s.now().Sub(s.clockStart).Nanoseconds()
-	if elapsed < 0 {
+	now := s.now()
+	if now.Before(s.clockStart) {
 		return
 	}
-	target := uint64(elapsed) * raopRate / 1_000_000_000
+	target := s.elapsedFrames(now)
 	sent := 0
 	for s.framesSent+framesPerPacket <= target && sent < maxPacketsPerTick {
 		s.sendAudioPacket()
 		sent++
+	}
+	// The receiver-synchronized timeline can step backward when the PTP
+	// offset estimate jumps on a congested network (the prefill's first
+	// packets run ahead of a fresh epoch the same way). The pacer waits for
+	// the target instead of rewinding the stream; that pause is not the host
+	// falling behind and must not read as late ticks.
+	if target < s.framesSent {
+		s.pacerLagFrames, s.pacerLagStreak = 0, 0
+		return
 	}
 	// A healthy tick ends less than one packet behind the target; only a
 	// residual at least a full packet wide means the burst cap bound the
@@ -112,6 +123,9 @@ func (s *Sender) applyPause(paused bool) {
 		s.ring.KeepNewest(frames * channels)
 	}
 	s.ringFed, s.lastFedFrames = false, s.framesSent
+	// The trim above restores the start cushion; the next sample re-learns it
+	// as the cushion target, so the content-rate correction carries over.
+	s.media.holdCushion()
 	// A resume re-anchors the RTP time. Without a flush the receiver sees a
 	// timestamp jump with a continuous sequence and can leave its jitter
 	// buffer or PLC in a bad state (2026-11-25); the flush tells it to discard
@@ -162,6 +176,21 @@ func (s *Sender) sendAudioPacket() {
 	} else {
 		if s.framesSent-s.lastFedFrames <= underrunWindowFrames {
 			s.underruns += s.pendingUnderruns
+			// The counter alone cannot say whether the ring ran dry from the
+			// capture device, the source, or the media clock, so the first
+			// commits and every fiftieth land in the log with their gap.
+			if s.pendingUnderruns > 0 && (s.underruns <= 3 || s.underruns%50 == 0) {
+				gap := time.Duration(float64(s.framesSent-s.lastFedFrames) / raopRate * float64(time.Second)).Round(time.Millisecond)
+				stock := 0
+				if s.resampler != nil {
+					stock = s.resampler.StagedFrames()
+				}
+				if s.ring != nil {
+					stock += s.ring.Available() / channels
+				}
+				s.warn("audio starved: %d packets padded, last full packet ~%s ago, cushion %d frames",
+					s.pendingUnderruns, gap, stock)
+			}
 		}
 		s.pendingUnderruns = 0
 		s.ringFed = true
@@ -264,7 +293,14 @@ func (s *Sender) fillFrames(dst []int16) int {
 	if s.resampler == nil {
 		s.resampler = resample.NewLinear(s.inputRate)
 	}
+	s.resampler.SetRate(s.media.contentRate(float64(s.inputRate)))
 	frames := s.resampler.Resample(dst, s.ring.Pop)
+	// The cushion is the real content headroom: what the resampler holds plus
+	// what is still in the ring. The loop steers the content rate to hold it
+	// at the start cushion.
+	cushion := s.resampler.StagedFrames() + s.ring.Available()/channels
+	target := int(float64(s.inputRate) * DefaultStartCushion.Seconds())
+	s.media.steerCushion(s.now(), cushion, target)
 	applyChannel(dst, frames, s.channel)
 	return frames
 }

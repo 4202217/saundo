@@ -1,4 +1,4 @@
-<!-- reviewed-through: 2026-11-26 -->
+<!-- reviewed-through: 2026-11-27 -->
 
 # Verification
 
@@ -30,6 +30,14 @@ live state:
   device and no other app takeover. The 100 ms soak is withdrawn: the
   2026-11-10 presentation-latency-floor entry in Graduated shows the HomePod
   mini pair breaks up below roughly 200 ms whatever the sender.
+- The receiver-clock media timeline (2026-11-27): a multi-hour pair run must
+  confirm the long-play static is gone, and a combo run must confirm the
+  channels stay aligned while each receiver keeps its own clock. Pins:
+  `TestMediaClockFollowsTheReceiverRate`, `TestPacerFollowsTheReceiverRate`,
+  `TestMediaClockKeepsTheTimelineThroughATimelineOutage`,
+  `TestCushionLoopHoldsAReceiverRateSkew`,
+  `TestCushionLoopFixesACaptureRateSkew`,
+  `TestCushionLoopLeavesAAlignedStreamAlone`.
 - An AP2 receiver outside the HomePod family (the MacBook Air) under the
   suspension and the resume flush: unverified. The in-family path is covered
   live by the 2026-11-25 resumes and the 2026-11-26 rebuild.
@@ -1659,3 +1667,119 @@ public feed serves `update-windows-amd64.json` and
 `install.ps1`, and `install.sh` return 200. Not run: a live update from
 0.6.6 to 0.6.7, which needs the installed previous build and stays in
 `Currently pending`.
+
+## 2026-11-27 — the long-play static is a clock-rate mismatch
+
+The reported "play for a long time, then static; a reconnect is the general
+fix" reproduced as a clock measurement, not a counter. Three probes on the
+live pair (two standalone HomePods at 27.3 driven as a software combo at the
+200 ms preset) measured:
+
+- Go's monotonic clock and the Windows wall clock agreed to 0.00 ppm over
+  15 minutes, so the host time base itself is steady.
+- The default capture endpoint (the DualSense controller speaker) delivered
+  exactly 1,440,000 frames per 30 s window over 6 minutes, 48000 frames per
+  host second, so the capture ring was not drifting. This rules out the
+  2026-11-22 capture-clock theory for this endpoint; the sender logged 0
+  retransmits and no pacer lag, and the one counter that moved was its
+  underrun count, which grew slowly through a session — the cushion drain
+  described below.
+- The HomePods' PTP offset (receiver time minus host time) rose 12.4 ms in
+  270 s on HomePod L (+46.0 ppm) and 7.5 ms on HomePod R (+29.1 ppm): both
+  receiver clocks run tens of ppm faster than the host. The old aggregate
+  log took the largest absolute offset, so it always printed a positive
+  magnitude and hid the sign.
+
+At 200 ms configured latency the receiver reports 69 ms arrival-to-render, so
+the buffer headroom is about 130 ms; 130 ms / 44 ppm is about 49 minutes.
+The log's manual reconnects (a `state: idle` immediately followed by
+`state: connecting`) ended sessions after 33, 39, 53, 54, and 55 minutes of
+streaming, which matches, and the earlier 95 ms latency crackle (about 25 ms
+of headroom) explains why that setting broke within minutes.
+
+The fix has two halves. First, the pacer's frame target comes from the
+receiver's own clock (`internal/airplay/sender/media_clock.go`): each member
+follows its own receiver's PTP timeline instead of the host clock, so the
+host-versus-receiver skew never reaches that receiver's jitter buffer. A PTP
+master session is unchanged (its receivers are slaved to the sender's clock),
+and an NTP member keeps the local timeline because an NTP receiver follows
+the host wall clock. A late or missing timeline anchors on the local elapsed
+time and a later outage keeps the last measured offset, so neither case moves
+the timeline by a jump. Pins: `TestMediaClockFollowsTheReceiverRate`,
+`TestPacerFollowsTheReceiverRate`,
+`TestMediaClockKeepsTheTimelineThroughATimelineOutage`.
+
+Second, the capture cushion. Pacing the output at a receiver clock faster
+than the capture clock consumes input frames faster than they arrive, which
+would drain the start cushion in tens of minutes and trade one static for
+another. The resampler now carries a correction steered by the measured
+cushion (resampler staging plus ring): a PI loop whose integral term settles
+the correction exactly at the rate the capture stream and the receiver clock
+need, whose proportional term damps the packet-scale noise in one sample,
+with the first sample after a start or resume only starting the interval,
+bounded to 500 ppm, and kept across a pause. A 37 ppm receiver settles it
+37 ppm low; a capture device off nominal gets the opposite correction, which
+is the 2026-11-22 HDMI endpoint case. Because every member's cushion
+controller holds its consumption at the capture rate, the members consume the
+same content at the same rate even though each follows its own receiver
+clock, so a combo's channels stay content-aligned. The first cut was
+proportional-only, and its equilibrium cushion is target plus
+correction/gain: with the monitor HDMI endpoint's sporadic delivery gaps
+(2026-11-28 probe: one to four packets missing in a 5 s window) the
+correction grew past 200 ppm and the cushion sagged to the starvation line,
+padding single packets. The padding was inaudible, and the connection page's
+卡顿 verdict read it as stutter, so underruns and the audible static are
+decoupled — judge the static by ear, not by the counter. Pins:
+`TestCushionLoopHoldsAReceiverRateSkew`,
+`TestCushionLoopFixesACaptureRateSkew`,
+`TestCushionLoopLeavesAAlignedStreamAlone`, and the resampler's
+`TestSetRateKeepsPhaseAndStaging` and `TestSetRatePassesThroughOnlyAtNominal`.
+
+The PHL HDMI delivery gaps are a separate finding: the same probe saw the
+endpoint deliver 47946-47997 frames per 30 s with occasional 8-38 ms pauses
+(one to four loopback packets missing), and the capture log carries
+`0x88890004` recoveries when the default endpoint flaps. The cushion
+controller absorbs them; the delivery itself is the endpoint's, not the
+sender's.
+
+The engine now logs one `clock:` line per member every 30 s (PTP offset,
+readiness, cushion frames, correction ppm, media frames, capture fps,
+underruns) plus `audio starved` detail lines on the first commits and every
+fiftieth, so the next long run can be dated against the measured rate and the
+cushion rather than a guess. The overnight run (2026-11-27 23:54 to
+2026-11-28 00:34, then the machine slept until 09:53 — the log gap is sleep,
+not a session) held 0 underruns for its first minutes and the PTP slopes held
+at +44.4 and +28.4 ppm over 35 minutes. What remains owed is the listening
+proof: a multi-hour run on the pair with this build, plus the same run on a
+combo to confirm the channels stay aligned. Not run: the multi-hour soak and
+the 2000 ms latency A/B.
+
+The 2026-11-28 runs validated the floor and the fix end to end. A 119 ms
+session ran 21 minutes continuous (18:46:34 to 19:07:35, ended by a machine
+reboot) with 0 underruns and a stable cushion — the unfixed timeline would
+have drained the ~50 ms receiver buffer in about 19 minutes at the measured
+44 ppm. The full day at 200 ms and 119 ms (five sessions, ~9 h of use across
+a sleep/wake and a reboot, 22 pause/resume cycles in the evening session
+alone) produced no audible static. The per-member media rates matched the
+receiver PTP slopes to within 0.2 fps over a 1.76 h session (44101.8
+measured vs 44101.95 predicted on L, 44101.1 vs 44101.31 on R), and the
+combo's channel content offset drifted ~150 frames (3 ms) over that session.
+
+A high-pressure upload test the same day found a second, separate
+vulnerability: with the uplink saturated, the PTP offset estimate stepped
+backward and forward by 4-27 ms, the media timeline followed, and the
+cushion crashed to 97 frames on both members at once (12 packets padded)
+before the congestion killed the control channel and the members went
+offline (`comboMemberOffline` — the environment, not the sender). The same
+steps exposed a uint64 underflow: the pacer-lag gap subtracts under a
+backward target and read as a huge "cannot keep up" lag, polluting the
+late-tick counter. Fixed: a backward timeline step makes the pacer wait
+without counting late ticks. Pin: `TestPacerWaitsOnABackwardTimeline`. The
+timeline's raw tracking of offset-estimate steps under a stressed network
+stays as a known limitation; a slew limiter is the candidate hardening.
+
+Also noted: after a hard sleep the settings file read back NUL bytes and two
+settings saves failed (`invalid character '\x00'`), recovering on retry; a
+corrupt-file backup/restore is owed. The 2026-11-28 A/B sweep (40-200 ms,
+sessions of 1-6 s) showed the sender telemetry identical across latencies —
+the 99 ms static is the receiver's ~30 ms jitter buffer, not the sender.

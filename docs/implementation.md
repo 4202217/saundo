@@ -1,4 +1,4 @@
-<!-- reviewed-through: 2026-11-26 -->
+<!-- reviewed-through: 2026-11-27 -->
 
 # Implementation overview
 
@@ -374,7 +374,17 @@ failure with a refused password is not retried: the sender marks it (`PasswordRe
 4. Capture starts, or the fanout attaches one ring per cohort member; the one
    `StartGate` waits for every member, trims every ring to the newest 50 ms
    cushion, and seals the shared start epoch; RTP flows at 44100 frames per
-   second. The ring holds eight seconds at 48 kHz stereo, enough for capture
+   second of the media clock. `sender/mediaClock` paces each member's timeline
+   on that receiver's own PTP clock instead of the host clock, so a
+   host-versus-receiver crystal skew does not fill or drain that receiver's
+   jitter buffer; a PTP master session (its receivers are slaved to the
+   sender) and an NTP member keep the local clock. The resampler's step
+   follows a PI loop on the measured capture cushion (staging plus ring), so
+   every member consumes the capture stream at the same rate: pacing at a
+   faster receiver clock cannot drain the sender's cushion, a capture device
+   off nominal is absorbed, and a combo's channels stay content-aligned. The
+   ring holds
+   eight seconds at 48 kHz stereo, enough for capture
    jitter and a stalled consumer; a silent source does not fill it.
 5. While streaming: feedback every 2 s, receiver-volume polling per member,
    sync packets, and event-channel replies run on the sender's timers; a

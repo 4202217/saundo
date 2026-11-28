@@ -34,6 +34,16 @@ type Stats struct {
 	// false when no ring is attached or the session is not streaming.
 	BufferMS    float64
 	BufferValid bool
+	// CushionFrames is the real content buffer ahead of the pacer: the
+	// resampler's staged source frames plus the ring's, in input frames. The
+	// cushion controller holds it near the start cushion.
+	CushionFrames uint64
+	// CushionCorrPPM is the cushion controller's current content-rate
+	// correction in ppm; 0 means no correction.
+	CushionCorrPPM float64
+	// FramesSent is the media frame count the pacer has put on the wire, so a
+	// diagnostic can report the actual media rate against the wall clock.
+	FramesSent uint64
 	// WiFi is the receiver's snapshot from the stream SETUP response.
 	WiFi WiFiMetrics
 }
@@ -67,6 +77,12 @@ func (s *Sender) Stats() Stats {
 		frames := float64(s.ring.Available()) / channels
 		stats.BufferMS = frames / float64(s.inputRate) * 1000
 		stats.BufferValid = s.state == StateStreaming
+		stats.CushionFrames = uint64(frames)
+		if s.resampler != nil {
+			stats.CushionFrames += uint64(s.resampler.StagedFrames())
+		}
 	}
+	stats.CushionCorrPPM = s.media.correctionPPM()
+	stats.FramesSent = s.framesSent
 	return stats
 }

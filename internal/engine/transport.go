@@ -17,6 +17,16 @@ type LaunchFailure struct {
 	Auth      bool
 }
 
+// PTPPeer is one member's view of its receiver clock, for the streaming clock
+// diagnostic. OffsetMS is meaningless as an absolute value (a receiver's PTP
+// clock has its own epoch); the slope between samples is the rate difference
+// between the media clock and that receiver's clock.
+type PTPPeer struct {
+	Name     string
+	Ready    bool
+	OffsetMS float64
+}
+
 // transport is one live sender session. The production implementation is a
 // cohort of one or more senders sharing one start gate and at most one PTP
 // role; tests replace it.
@@ -68,6 +78,8 @@ type transport interface {
 	SetLampArtwork(data []byte, mime string, on bool)
 	SetPlaybackState(playing bool)
 	PTP() (active, ready bool, offsetMS float64)
+	// PTPPeers reports each PTP member's own receiver clock, in member order.
+	PTPPeers() []PTPPeer
 	// Stats returns one sender.Stats per member session, in plan order.
 	Stats() []sender.Stats
 	// DroppedEvents is how many host notifications the event queue discarded
