@@ -12,7 +12,7 @@ window; the scroll gutter stays at the window edge. Title is localized: `设置 
 `-TitleLike` is case-sensitive and the old `"saundo"` matches neither
 locale.
 Nine pages behind a 190 DIP sidebar, in nav order 通用, 连接, 接收器, 音频,
-氛围灯, 采集, 正在播放, 更新, 关于; each page body scrolls in the gutter at the window edge, and a page switch starts that page at the top (`TestSettingsPageSwitchStartsAtTop`).
+采集, 氛围灯, 正在播放, 更新, 关于; each page body scrolls in the gutter at the window edge, and a page switch starts that page at the top (`TestSettingsPageSwitchStartsAtTop`).
 
 ## Sub-features
 
@@ -236,7 +236,7 @@ tray-and-flyout.md.
 Live app (for what the window tree cannot show): open via the flyout's
 gear (and once via the tray menu — the 设置… entry is a separate path),
 confirm the window class is `MyGoWindow`,
-the sidebar order is 通用/连接/接收器/音频/氛围灯/采集/正在播放/更新/关于, and the
+the sidebar order is 通用/连接/接收器/音频/采集/氛围灯/正在播放/更新/关于, and the
 window is ~720 DIP wide. Open 正在播放, turn 托盘面板中显示 off: the flyout
 (reopened) has no media card and is shorter, while the preview stays live
 and every option row stays active; the value persists in settings.json after

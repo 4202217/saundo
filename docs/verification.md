@@ -1808,3 +1808,53 @@ surface (`theme.go`, `ui_kit.go`, `flyout.go`, `settings_window.go`,
 idle, streaming, empty, error, media-off, and the template-lamp variant;
 zh-CN and English, light and dark — and every render was inspected for
 clipping, overflow, and wrapped copy. None found.
+
+## 2026-11-28 — 0.6.8 commit range review
+
+The release range v0.6.7..HEAD holds 3 commits, oldest 27f1dfc (docs: record
+the 0.6.7 draft and publish), tip 44c30f5 (sender: the media timeline follows
+the receiver's clock). Two are user-visible and map to the changelog lines of
+the 0.6.8 section; one is internal.
+
+Internal, no changelog line: 27f1dfc (the 0.6.7 draft and publish record).
+
+User-visible, by 0.6.8 changelog line:
+
+- Fixed, long playback no longer crackles: 44c30f5 (the per-member media
+  clock, the cushion controller, the resampler rate correction, the
+  backward-timeline wait, and the clock diagnostics).
+- Changed, the settings sidebar lists Capture next to Audio: 641d247.
+
+Code review: subset ran (1 commit) -> no P0. The two-axis review of 44c30f5
+(standards and spec, independent agents) found no hard standard violation and
+no P0; the findings are judgement calls already disclosed in the 2026-11-27
+entry — the raw tracking of follower offset-estimate steps under a stressed
+network (the slew limiter stays the candidate hardening), the outage pace
+reverting to the local rate, and the resampler pass-through at exactly
+nominal dropping staged frames on a 44.1 kHz endpoint. The commit message's
+`Docs:` field claims reviewed-through 2026-11-28 where the files said
+2026-11-27; the release commit bumps them.
+
+## 2026-11-28 — the verification skill's 0.6.8 maintenance run
+
+Outcome: **changed** — the sidebar-order drift and the missing clock
+diagnostic. The feature map still carried the retired sidebar order
+(氛围灯 before 采集) in two places in settings-window.md, and
+session-controls.md did not mention the streaming `clock:` diagnostic lines
+that 44c30f5 added. Both now describe the shipped interface: the order
+通用/连接/接收器/音频/采集/氛围灯/正在播放/更新/关于, and one
+streaming-clock-diagnostic entry (the 30 s `clock:` line per member, the
+`audio starved` detail, and what a rising underrun count with a sagging
+cushion means). `verify-map` passes: every test name, env gate, path,
+string, and symbol resolves.
+
+Live pass: read-only attach only. The doctor found the maintainer's running
+0.6.7 instance (pid 21104, started 2026-11-28 19:16, streaming to HomePod L
+and HomePod R; GET and FEEDBACK replies flowing at 22:42) on the tree
+committed as 31866c9. That build predates the range, so it cannot show the
+0.6.8 behavior; a fresh instance would take over the user's speakers, so no
+second instance was launched. The range's live evidence is the
+2026-11-27 entry above (the 119 ms 21-minute run, the full-day pass across
+sleep, wake, a reboot, and 22 pause/resume cycles, and the per-member media
+rates against the receiver PTP slopes). The features the range does not
+touch keep their coverage from the 0.6.7 maintenance run (e1c7990).

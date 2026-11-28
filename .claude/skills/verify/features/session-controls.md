@@ -125,6 +125,16 @@ on the settings 关于 page.
   rebuilds the whole session instead (`source audible after ...` and
   `long idle ...: rebuilding the session on resume`); a rebuild whose target
   is unreachable stays pending until it returns.
+- Streaming clock diagnostic: while a session streams, the engine logs one
+  `clock: <member>` line per member every 30 s — PTP offset, readiness,
+  cushion frames, correction ppm, media frames, capture fps, underruns —
+  plus `audio starved` lines on the first starved commits
+  (`internal/engine/stability.go` `logClockDiag`). The pacer advances each
+  member's timeline on that member's own receiver clock, so a healthy long
+  session holds its cushion near the start level and the correction stays
+  within tens of ppm (`internal/airplay/sender/media_clock.go`); a rising
+  underrun count with a sagging cushion means the capture delivery, not the
+  receiver.
 - Diagnostics card: the 诊断日志 row on the settings 关于 page opens a log
   dialog whose 复制 button puts the visible log on the clipboard
   (`log_dialog.go:11-42`).
