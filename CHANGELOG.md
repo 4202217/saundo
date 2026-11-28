@@ -19,6 +19,11 @@ release notes.
   buffer. A full day of real use across sleep, wake, a reboot, and dozens of
   pause/resume cycles produced no static, and a custom latency around 120 ms,
   which previously broke within minutes, now holds.
+- A volume slider's thumb no longer paints past the slider's ends. At volume
+  0 the thumb stuck out over the mute button's icon, and grabbing the drawn
+  thumb mid-range snapped the value sideways; the thumb now moves within the
+  same range the drag maps, so 0 shows an empty rail and 100 ends flush
+  before the percent.
 
 ### Changed
 

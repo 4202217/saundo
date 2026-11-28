@@ -1814,7 +1814,10 @@ clipping, overflow, and wrapped copy. None found.
 The release range v0.6.7..HEAD holds 3 commits, oldest 27f1dfc (docs: record
 the 0.6.7 draft and publish), tip 44c30f5 (sender: the media timeline follows
 the receiver's clock). Two are user-visible and map to the changelog lines of
-the 0.6.8 section; one is internal.
+the 0.6.8 section; one is internal. Re-cut addendum (the same evening, after
+the first draft): 142427f (app: the volume slider's thumb stays inside the
+slider) joins the range as user-visible; the range is now 4 commits, tip
+142427f, three user-visible and one internal.
 
 Internal, no changelog line: 27f1dfc (the 0.6.7 draft and publish record).
 
@@ -1824,6 +1827,11 @@ User-visible, by 0.6.8 changelog line:
   clock, the cushion controller, the resampler rate correction, the
   backward-timeline wait, and the clock diagnostics).
 - Changed, the settings sidebar lists Capture next to Audio: 641d247.
+- Fixed, a volume slider's thumb no longer paints past the slider's ends:
+  142427f (the thumb maps the drag's content box; pinned by
+  `TestVolumeThumbStaysInsideTheSlider` and
+  `TestVolumeFillStartsOnTheSliderSlot`, pixel-reading at 0, 50, and 100;
+  internal/app only, not a critical-path commit).
 
 Code review: subset ran (1 commit) -> no P0. The two-axis review of 44c30f5
 (standards and spec, independent agents) found no hard standard violation and
@@ -1902,3 +1910,12 @@ draft checks passed, so the draft stays invisible to the updater. Owed at
 publish: the public-feed check (both manifests at 0.6.8, installer and dmg
 downloads return 200) and the live-update record, which needs an installed
 previous build and stays in `Currently pending`.
+
+Re-cut (the same evening): while the draft held, the maintainer fixed the
+flyout volume slider's thumb overhang (142427f) and asked for the fix in
+this release. The draft and the tag were deleted (release first, then the
+tag on the remote and locally); bf79e4b and e63ec72 stay on main as ordinary
+commits. The 0.6.8 changelog gains the slider line in both languages, the
+range review above gains the re-cut addendum, and the release commit, tag,
+workflow run, and draft verification below are the second cut. The first
+cut's draft assets were never published and never installed anywhere.
