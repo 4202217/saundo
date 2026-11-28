@@ -1883,3 +1883,22 @@ reboot, and 22 pause/resume cycles with no audible static, the 21-minute
 119 ms continuous run, and the per-member media rates matching the receiver
 PTP slopes, all recorded in the 2026-11-27 entry above. The tag and the
 publish follow this commit.
+
+## 2026-11-28 — the 0.6.8 draft
+
+The release workflow 46156503564 ran on bf79e4b with all five jobs green
+(`check`, `check-macos`, `draft`, `build`, `build-macos`). The draft carries
+fifteen assets: the Windows installer, both update archives, both signed
+manifests, `install.ps1`, `install.sh`, the dmg, `SHA256SUMS`, and the
+0.6.5/0.6.6/0.6.7 deltas for both platforms. The first download lost four
+large binaries to a truncated transfer (an `unexpected EOF` on the local
+link); re-downloading them fixed the copies and `sha256sum -c SHA256SUMS`
+then passed all twelve entries. Both manifests carry version 0.6.8, the
+English 0.6.8 notes, and a signature with signed deltas. The bilingual
+notes were set from `scripts/release-notes.sh`.
+
+Publish holds: the maintainer declined to publish when asked after the
+draft checks passed, so the draft stays invisible to the updater. Owed at
+publish: the public-feed check (both manifests at 0.6.8, installer and dmg
+downloads return 200) and the live-update record, which needs an installed
+previous build and stays in `Currently pending`.
