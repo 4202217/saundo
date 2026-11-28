@@ -448,8 +448,8 @@ const NAV = [
   { id: 'connection', zh: '连接',     en: 'Connection',   icon: 'link' },
   { id: 'receivers',  zh: '接收器',   en: 'Receivers',    icon: 'speaker' },
   { id: 'audio',      zh: '音频',     en: 'Audio',        icon: 'wave' },
-  { id: 'lamp',       zh: '氛围灯',   en: 'Ambient light', icon: 'lamp' },
   { id: 'capture',    zh: '采集',     en: 'Capture',      icon: 'screen' },
+  { id: 'lamp',       zh: '氛围灯',   en: 'Ambient light', icon: 'lamp' },
   { id: 'nowplaying', zh: '正在播放', en: 'Now Playing',  icon: 'note' },
   { id: 'updates',    zh: '更新',     en: 'Updates',      icon: 'refresh' },
   { id: 'about',      zh: '关于',     en: 'About',        icon: 'info' }
@@ -569,7 +569,7 @@ function viewEdge() {
 /* Replace the notes with the stance, states, locale keys, and rejects. */
 function notesHTML() {
   return '<h2>设计说明 · Design notes</h2>' +
-    '<p class="notes-intro">Settings shell template for the 0.6.5 interface, sampled by the receivers page: two sections with their own create actions, receiver rows with state chips and a second line, the expanded combo card with the channel-layout half-cards, and the model-detail card below the sections. Replace the page body, keep the shell.</p>' +
+    '<p class="notes-intro">Settings shell template for the 0.6.8 interface (the sidebar lists 采集 next to 音频), sampled by the receivers page: two sections with their own create actions, receiver rows with state chips and a second line, the expanded combo card with the channel-layout half-cards, and the model-detail card below the sections. Replace the page body, keep the shell.</p>' +
     '<p class="kicker">状态 · STATES</p><ul>' +
       '<li><b>列表</b> Four standalone rows (launch, auth + manual, and a 2/2 pair) over an empty combo section with its dashed create row, then the model-detail card and the hidden group.</li>' +
       '<li><b>组合展开</b> The expanded combo: 编辑 rides the attached slot before the switch, the body holds the multi-select launch switch, the 声道布局 half-cards with the swap, and one shared volume.</li>' +

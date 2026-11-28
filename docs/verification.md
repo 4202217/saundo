@@ -1783,3 +1783,28 @@ settings saves failed (`invalid character '\x00'`), recovering on retry; a
 corrupt-file backup/restore is owed. The 2026-11-28 A/B sweep (40-200 ms,
 sessions of 1-6 s) showed the sender telemetry identical across latencies —
 the 99 ms static is the receiver's ~30 ms jitter buffer, not the sender.
+
+## 2026-11-28 — the 0.6.8 UI review and mockup refresh
+
+The range's only UI change is the settings sidebar order (641d247): 采集
+moves up next to 音频, and no catalog string changes (no
+`cmd/saundo/locales` diff). The preview matrix rendered 290 files into
+`.audit/release-0.6.8/preview-matrix/` in zh-CN and English, light and dark.
+The changed surface was inspected in both languages and themes: the sidebar
+reads 通用, 连接, 接收器, 音频, 采集, 氛围灯, 正在播放, 更新, 关于
+(General, Connection, Receivers, Audio, Capture, Ambient light, Now Playing,
+Updates, About) with no clipping, overflow, or wrapped copy, and the pages
+themselves are unchanged. No P0, no terminology finding. The copy gates run
+in this release's acceptance gate (`TestCatalogKeyParity`,
+`TestCatalogHasNoDeadKeys`, `TestCatalogBannedTerms`,
+`TestCatalogUniqueValues`, `TestLatencyText`).
+
+The ui-mockup templates still listed the retired sidebar order and named the
+0.6.5 interface; both templates now carry the 0.6.8 sidebar order and note
+line. No token, widget size, or shell geometry drift against the shipped
+surface (`theme.go`, `ui_kit.go`, `flyout.go`, `settings_window.go`,
+`receivers_page.go`). The release matrix rendered 36 PNGs into
+`.audit/release-0.6.8/mockups/` — settings target, normal, and edge; flyout
+idle, streaming, empty, error, media-off, and the template-lamp variant;
+zh-CN and English, light and dark — and every render was inspected for
+clipping, overflow, and wrapped copy. None found.
