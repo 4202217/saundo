@@ -460,9 +460,12 @@ func slider(c *ui.Context, p palette, value *float64, lo, hi float64, label stri
 	s.Draw(func(pt *ui.Painter, r ui.Rect) {
 		rail := ui.Rect{X: r.X, Y: r.Y + 9, W: r.W, H: 4}
 		pt.Fill(rail, p.line, 2)
-		x := r.X + r.W*frac
-		if x > r.X {
-			pt.Fill(ui.Rect{X: r.X, Y: rail.Y, W: x - r.X, H: 4}, p.fg, 2)
+		// The thumb maps across the content box, the same range the drag
+		// maps across, and its edges stay on the rail's ends, so it never
+		// paints over the control beside the slider.
+		x := r.X + 8 + (r.W-16)*frac
+		if w := x - 8 - rail.X; w > 0 {
+			pt.Fill(ui.Rect{X: rail.X, Y: rail.Y, W: w, H: 4}, p.fg, 2)
 		}
 		knob := ui.Rect{X: x - 8, Y: r.Y + 3, W: 16, H: 16}
 		pt.Shadow(knob, 8, 0, 1, 3, 0, ui.RGBA(0, 0, 0, 0.22))

@@ -1,7 +1,10 @@
 package app
 
 import (
+	"image"
+	"math"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -89,6 +92,103 @@ func TestFlyoutVolumeButtonNamesItsAction(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText(locales.UnmuteFor("HomePods")) {
 		t.Fatalf("muted row is missing the unmute action; texts: %q", tt.Texts())
+	}
+}
+
+// pairVolumeFixture gives the preview app one live stereo-pair target at the
+// volume the mixer pins read.
+func pairVolumeFixture(a *App, vol float64) device.Device {
+	pair := device.Device{
+		ID: "stereo:1", Name: "客厅立体声", Model: "AudioAccessory5,1", StereoID: "1", Online: true,
+		Members: []device.Device{{ID: "AA:10", Name: "L"}, {ID: "AA:11", Name: "R"}},
+	}
+	a.snap.Devices = []device.Device{pair}
+	a.snap.ActiveTargets = []string{pair.ID}
+	a.snap.Targets = []engine.TargetControl{
+		{ID: pair.ID, Name: pair.Name, Volume: vol, Channel: receivers.ChannelStereo, Stereo: true, State: engine.TargetMember},
+	}
+	a.selectDevice(pair.ID)
+	return pair
+}
+
+// mixerFrame renders the fixture's flyout dark, past the window's enter fade,
+// and returns the tester, the frame's pixels, and the pair's slider box.
+func mixerFrame(t *testing.T, a *App, pair device.Device) (*ui.Tester, *image.RGBA, ui.Rect) {
+	t.Helper()
+	tt := ui.NewTesterWith(a.view, flyoutWidth, visibleFlyoutHeight(a),
+		ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+	tt.SetDark(true)
+	// Past the window's enter fade, so the frame shows the painted thumb.
+	tt.Advance(400 * time.Millisecond)
+	tt.Frame()
+	sl, ok := tt.Find(locales.VolumeFor(pair.Name))
+	if !ok {
+		t.Fatalf("the volume slider is missing; texts: %q", tt.Texts())
+	}
+	return tt, tt.Image(), sl
+}
+
+// TestVolumeThumbStaysInsideTheSlider pins the drawn thumb to the slider's
+// own box: at 0 and 100 the white knob paints inside the slider, never over
+// the mute button or the percent beside the rail. The thumb is paint, not
+// layout, so this reads the frame's pixels in the gaps between the controls.
+func TestVolumeThumbStaysInsideTheSlider(t *testing.T) {
+	for _, vol := range []float64{0, 100} {
+		a := previewApp()
+		pair := pairVolumeFixture(a, vol)
+		tt, img, sl := mixerFrame(t, a, pair)
+		btn, ok := tt.Find(locales.UnmuteFor(pair.Name))
+		if vol > 0 {
+			btn, ok = tt.Find(locales.MuteFor(pair.Name))
+		}
+		if !ok {
+			t.Fatalf("vol %.0f: the mute button is missing; texts: %q", vol, tt.Texts())
+		}
+		s := float32(img.Bounds().Dx()) / float32(flyoutWidth)
+		whiteIn := func(r ui.Rect) int {
+			n := 0
+			for y := int(math.Ceil(float64(r.Y * s))); y < int(float64(float32(r.Y+r.H)*s)); y++ {
+				for x := int(math.Ceil(float64(r.X * s))); x < int(float64(float32(r.X+r.W)*s)); x++ {
+					i := y*img.Stride + x*4
+					if img.Pix[i] >= 250 && img.Pix[i+1] >= 250 && img.Pix[i+2] >= 250 {
+						n++
+					}
+				}
+			}
+			return n
+		}
+		if whiteIn(sl) == 0 {
+			t.Fatalf("vol %.0f: the slider row drew no white thumb; scale %.2f", vol, s)
+		}
+		left := ui.Rect{X: btn.X + btn.W, Y: sl.Y, W: sl.X - (btn.X + btn.W), H: sl.H}
+		if n := whiteIn(left); n > 0 {
+			t.Fatalf("vol %.0f: %d white pixels in the %.0f DIP gap before the slider; the thumb paints outside it", vol, n, left.W)
+		}
+		pct, ok := tt.Find(locales.FlyoutVolumeValue(vol))
+		if !ok {
+			t.Fatalf("vol %.0f: the percent readout is missing; texts: %q", vol, tt.Texts())
+		}
+		right := ui.Rect{X: sl.X + sl.W, Y: sl.Y, W: pct.X - (sl.X + sl.W), H: sl.H}
+		if n := whiteIn(right); n > 0 {
+			t.Fatalf("vol %.0f: %d white pixels in the %.0f DIP gap after the slider; the thumb paints outside it", vol, n, right.W)
+		}
+	}
+}
+
+// TestVolumeFillStartsOnTheSliderSlot pins the track's alignment with the
+// name: the filled portion starts on the slider slot's left edge, the column
+// the name starts on, not 8 DIP inside it.
+func TestVolumeFillStartsOnTheSliderSlot(t *testing.T) {
+	a := previewApp()
+	pair := pairVolumeFixture(a, 50)
+	_, img, sl := mixerFrame(t, a, pair)
+	s := float32(img.Bounds().Dx()) / float32(flyoutWidth)
+	// The fill is the bright foreground ink at 50%; its first solid pixel
+	// sits one DIP inside the slot's left edge, in the rail's band.
+	x, y := int(float32(sl.X+1)*s), int(float32(sl.Y+11)*s)
+	i := y*img.Stride + x*4
+	if img.Pix[i] < 200 {
+		t.Fatalf("the fill starts 8 DIP into the slot: the pixel at the slot's edge reads %d,%d,%d, want the bright fill ink", img.Pix[i], img.Pix[i+1], img.Pix[i+2])
 	}
 }
 
