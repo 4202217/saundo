@@ -1919,3 +1919,19 @@ commits. The 0.6.8 changelog gains the slider line in both languages, the
 range review above gains the re-cut addendum, and the release commit, tag,
 workflow run, and draft verification below are the second cut. The first
 cut's draft assets were never published and never installed anywhere.
+
+## 2026-11-29 — the 0.6.8 draft, publish, and public feed
+
+The release workflow 46162138578 ran on 7e6ecaf with all five jobs green
+(`check`, `check-macos`, `draft`, `build`, `build-macos`). The second cut's
+draft carried fifteen assets; `sha256sum -c SHA256SUMS` passed all twelve
+entries on the first download (no truncation this time). Both manifests
+carry version 0.6.8, the English 0.6.8 notes including the slider line, and
+a signature with signed deltas for 0.6.5, 0.6.6, and 0.6.7. The bilingual
+notes were set from `scripts/release-notes.sh`, and the maintainer approved
+publishing ("发吧"). The release was published 2026-11-29 at
+https://github.com/4202217/saundo/releases/tag/v0.6.8. The public feed
+serves `update-windows-amd64.json` and `update-darwin-arm64.json` at 0.6.8
+with signatures, and the installer and the dmg download URLs answer. Not
+run: a live update from 0.6.7 to 0.6.8, which needs the installed previous
+build and stays in `Currently pending`.
