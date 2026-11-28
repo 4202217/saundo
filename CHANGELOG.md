@@ -5,6 +5,27 @@ All notable changes to saundo are documented here. The format follows
 semantic versioning. `mygo build` reads the `## <version>` section as the
 release notes.
 
+## 0.6.8 - 2026-11-28
+
+### Fixed
+
+- Long playback no longer turns into a continuous crackle. A HomePod's clock
+  runs slightly off the computer's (a few dozen parts per million measured),
+  and the stream was paced by the computer's clock, which slowly drained the
+  receiver's sound buffer: about 45 minutes of playback at the 200 ms preset
+  before the static set in, minutes at custom low-latency settings, every
+  diagnostic green, and reconnecting was the only fix. Each receiver's stream
+  is now paced by that receiver's own clock, so the drift never reaches its
+  buffer. A full day of real use across sleep, wake, a reboot, and dozens of
+  pause/resume cycles produced no static, and a custom latency around 120 ms,
+  which previously broke within minutes, now holds.
+
+### Changed
+
+- The settings sidebar lists Capture next to Audio, so the sound pipeline
+  reads as one group and the two tray-feature pages (Ambient light and
+  Now Playing) sit together.
+
 ## 0.6.7 - 2026-11-26
 
 ### Fixed

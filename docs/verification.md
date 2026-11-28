@@ -1,4 +1,4 @@
-<!-- reviewed-through: 2026-11-27 -->
+<!-- reviewed-through: 2026-11-28 -->
 
 # Verification
 
@@ -1858,3 +1858,28 @@ second instance was launched. The range's live evidence is the
 sleep, wake, a reboot, and 22 pause/resume cycles, and the per-member media
 rates against the receiver PTP slopes). The features the range does not
 touch keep their coverage from the 0.6.7 maintenance run (e1c7990).
+
+## 2026-11-28 — the 0.6.8 candidate build and the maintainer's test
+
+The candidate build (`go tool mygo build -platform windows/amd64
+-skip-installer -skip-build-command`, `MYGO_LDFLAGS=-X
+saundo/internal/app.Version=0.6.8`, signed with
+`MYGO_UPDATER_PRIVATE_KEY`) produced
+`cmd/saundo/build/windows-amd64/update-windows-amd64.json`: version 0.6.8,
+the English 0.6.8 changelog section as its notes, one signature, a download
+URL under `releases/download/v0.6.8/`, and three deltas (0.6.5, 0.6.6, and
+0.6.7 to 0.6.8), each with its own signature. The executable reports
+FileVersion and ProductVersion 0.6.8. `-skip-installer` because mygo's NSIS
+download hangs on this machine's local proxy (the release workflow builds
+the installer on its runner) and `-skip-build-command` because the
+maintainer's 0.6.7 instance was streaming to both HomePods during the
+build. The update archive, the three deltas, and `SHA256SUMS` sit beside
+the manifest.
+
+The maintainer's release request of 2026-11-28 confirms their own-PC test
+of this build: the tree at 44c30f5 ran on this machine as the daily driver
+through 2026-11-27 and 2026-11-28 — the full day across sleep, wake, a
+reboot, and 22 pause/resume cycles with no audible static, the 21-minute
+119 ms continuous run, and the per-member media rates matching the receiver
+PTP slopes, all recorded in the 2026-11-27 entry above. The tag and the
+publish follow this commit.

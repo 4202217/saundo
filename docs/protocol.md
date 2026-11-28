@@ -1,4 +1,4 @@
-<!-- reviewed-through: 2026-11-27 -->
+<!-- reviewed-through: 2026-11-28 -->
 
 # AirPlay 2 wire protocol
 
