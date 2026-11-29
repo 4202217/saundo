@@ -9,21 +9,10 @@ release notes.
 
 ### Fixed
 
-- Long playback no longer turns into a continuous crackle. A HomePod's clock
-  runs slightly off the computer's (a few dozen parts per million measured),
-  and the stream was paced by the computer's clock, which slowly drained the
-  receiver's sound buffer: about 45 minutes of playback at the 200 ms preset
-  before the static set in, minutes at custom low-latency settings, every
-  diagnostic green, and reconnecting was the only fix. Each receiver's stream
-  is now paced by that receiver's own clock, so the drift never reaches its
-  buffer. A full day of real use across sleep, wake, a reboot, and dozens of
-  pause/resume cycles produced no static, and a custom latency around 120 ms,
-  which previously broke within minutes, now holds.
-- A volume slider's thumb no longer paints past the slider's ends. At volume
-  0 the thumb stuck out over the mute button's icon, and grabbing the drawn
-  thumb mid-range snapped the value sideways; the thumb now moves within the
-  same range the drag maps, so 0 shows an empty rail and 100 ends flush
-  before the percent.
+- Long playback no longer turns into a continuous crackle after tens of
+  minutes, and reconnecting is no longer the way to fix it.
+- A volume slider's thumb no longer paints past the slider's ends at 0 and
+  100.
 
 ### Changed
 
