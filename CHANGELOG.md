@@ -9,8 +9,8 @@ release notes.
 
 ### Fixed
 
-- Long playback no longer turns into a continuous crackle after tens of
-  minutes, and reconnecting is no longer the way to fix it.
+- Long playback no longer degrades into continuous noise after tens of
+  minutes, and reconnecting is no longer needed to fix it.
 - A volume slider's thumb no longer paints past the slider's ends at 0 and
   100.
 
@@ -24,172 +24,103 @@ release notes.
 
 ### Fixed
 
-- A long pause no longer leaves the HomePod silent while the app shows a live
-  session. After 30 minutes without sound, the first audio rebuilds the
-  session instead of resuming a receiver that has stopped rendering; shorter
-  pauses suspend the stream and resume it on the first sound (see below). A
-  HomePod pair on software 27.3 stops rendering the realtime stream after a
-  long silent stretch, and a volume change, a lamp off/on cycle, and a new
-  cover do not revive it; only a new session does. If the receiver happens to
-  be unreachable at that first sound, the rebuild now runs as soon as it
-  returns instead of being skipped for good.
-- A silent source no longer streams keepalive audio. The stream suspends five
-  seconds after the last sound and resumes on the first new sound from a
-  re-anchored timeline, so a pause costs no bandwidth. A receiver that cannot
-  suspend (AirPlay 1) keeps the continuous silence stream.
-- A resume now clears the receiver's buffered audio before the new timeline,
-  so a pause no longer leaves the stream crackling after many play/pause
-  cycles. An 18-minute pause resumed clean in testing; a pause of 30 minutes
-  or more still rebuilds the session.
-- A stereo pair or combo no longer sends a duplicate audio copy forever. Its
-  synthesized target had no loss history, because the ratio was saved only
-  when the receiver closed the session; every user disconnect, quit, and
-  rebuild skipped it. The ratio is now recorded on every close, each pair
-  member is sized from its own history, and a clean pair streams one copy per
-  member again (about 360 KB/s total instead of 720); only a member that
-  actually lost packets pays the extra copy.
-- The media card's progress no longer bounces between 0:00 and -0:01 at the
-  start of a track on macOS. The position advances from the moment the player
-  stamped its sample instead of the poll that read it, so both time labels
-  hold still while a track starts.
-- A connection that fails now fails at once instead of reporting a live
-  session that the receiver drops about half a minute later. A target that
-  cannot join while others are already playing leaves them playing, a stereo
-  pair still retries as one, and the retry meant for an earlier receiver can
-  no longer reconnect it behind your back.
-- A stream that keeps failing to encrypt or send now ends the session instead
-  of showing a healthy one that is silent, and the burst after that failure no
-  longer repeats the teardown.
-- After the output device changes or the capture stream reopens, the new
-  device's audio and sample rate are used from the first packet; the old
-  device's samples no longer bleed into the new stream.
-- Brief stutters are counted at a 48 kHz capture rate again. The stutter
-  window now measures output frames, so the session health no longer
-  under-reports them by about a tenth.
+- After a pause of 30 minutes or more, the HomePod no longer shows playing
+  while silent; the first sound rebuilds the session.
+- A silent source no longer streams keepalive audio; a pause costs no
+  bandwidth.
+- Resuming after repeated play/pause cycles no longer produces noise.
+- A stereo pair or combo no longer streams a duplicate audio copy; a clean
+  pair sends one copy per member again.
+- On macOS, a track's progress no longer jumps between 0:00 and -0:01 at its
+  start.
+- A failed connection fails at once; a target that cannot join no longer
+  affects the receivers already playing.
+- Persistent encrypt or send failures end the session instead of showing a
+  silent playing state.
+- After an output device change or a capture reopen, the new audio and
+  sample rate apply from the first packet; none of the old device's audio
+  bleeds in.
+- Brief stutters are counted again at a 48 kHz capture rate.
 
 ## 0.6.6 - 2026-11-23
 
 ### Fixed
 
-- Pauses no longer crackle or force a reconnect. The stream never stops while
-  the session is up: a fully starved packet carries a 16-byte compact ALAC
-  silence frame (352 zero frames through the rice coder's zero-run case), so
-  a silent stream costs about 80 kbps per receiver instead of 1.4 Mbps and
-  the receiver's jitter buffer and renderer never starve. The idle state and
-  the standby clock still start five seconds after the last sound; the pacer
-  never stops while the session is up.
-- The underrun counter reports a short fill only when the source comes back
-  within the window. A paused source's silence run is no longer counted, so
-  pausing a track no longer reads as stuttering.
-- A full-scale transition between adjacent samples no longer wraps into a
-  click at maximum volume, and a ring reset no longer replays one packet of
-  pre-reset audio.
-- A receiver password is never offered to a receiver that has not proven the
-  pairing: a failed pair-verify signature now ends the session when a
-  password is in play, because that response is offline-crackable.
-- A stalled event channel no longer drops control data and kills the session
-  as an authentication failure: TCP backpressure absorbs the stall, a
-  connection whose writer died reports later sends as failed, and replies
-  match their request by CSeq instead of shifting every later handler.
-- The keep-alive is armed only by a feedback reply, so a rejected command no
-  longer disables it. Eight consecutive event-channel decrypt failures end
-  the session instead of streaming mute, and a lost volume reply recovers
-  after three seconds.
-- A clean control close counts as a takeover only when the event channel
-  worked this session, so an AirPlay 1 session retries instead of reading as
-  taken over.
-- PTP timing follows the transport, not the pairing method: an AirPlay 2
-  HomePod or Mac that pairs by password, or advertises no HAP bits, now gets
-  PTP timing instead of an NTP stream the receiver silently ignores.
-- A clean disconnect rebases the drop accounting, so the next connection no
-  longer counts pre-stream overflow as stutter, and switching to per-app
-  capture releases an in-flight local-output mute instead of leaving the
-  computer muted until the next launch.
-- A locked Keychain no longer quarantines the credentials file: loads serve
-  the last known store, writes refuse, and a transient read failure no longer
-  reads as "no password" and re-pairs the receiver.
-- A member lost from a multi-device session leaves the wanted set even when
-  the survivors cannot rebuild, so a reconnect no longer retries a receiver
-  that is gone or has been taken over.
-- The password prompt submits the secret exactly as typed, including spaces.
+- Resuming after a pause no longer produces noise and no longer needs a
+  reconnect.
+- Pausing a track no longer reads as stuttering.
+- Playback at maximum volume no longer clicks, and a ring reset no longer
+  replays old audio.
+- A receiver password is not offered to a receiver that has not proven the
+  pairing.
+- A stalled event channel no longer loses control data or ends the session
+  as an authentication failure.
+- Rejected commands no longer disable the keep-alive; repeated event-channel
+  decryption failures end the session instead of streaming silence.
+- A clean control close no longer misreads as a takeover on AirPlay 1; the
+  session retries.
+- An AirPlay 2 HomePod or Mac that pairs by password now uses PTP timing;
+  the stream is no longer silently ignored.
+- A clean disconnect no longer counts pre-stream overflow as stutter, and
+  switching to per-app capture restores the local output.
+- A locked Keychain no longer quarantines the credentials file or triggers
+  unnecessary re-pairing.
+- A member that is gone or taken over is no longer retried.
+- The password prompt submits the input as typed, including spaces.
 - In English, the connection card's stability label keeps its width and the
-  60-second note carries the ellipsis.
+  note carries its ellipsis.
 - The hidden-receivers row's click target matches its pill, and the flyout
-  device head sits as close to its card as the ambient head.
+  device head sits close to its card.
 
 ## 0.6.5 - 2026-11-22
 
 ### Added
 
-- Multi-device playback. One capture streams to several receivers at once as
-  a member set: each target gets its own flyout row with its own volume and
-  a stereo, left, or right channel; adding, cancelling, or disconnecting one
-  target rebuilds the rest without ending the session. A member that dies
-  leaves the session and the survivors keep playing, with a notice bar
-  naming the loss and offering a retry. The connection page states the
-  session: the connected devices with their channel and state, and the
-  measured health of this connection.
-- Software stereo combos. On the receivers page, link any two AirPlay 2
-  receivers into one stereo target, across the models and generations
-  Apple's official pairing won't mix: playback order with a hot side swap,
-  one volume for both, in-place editing and unlink, and a launch
-  auto-connect that starts the combo. An official stereo pair made in the
-  Apple Home app wins over a combo of the same speakers: the combo reads
-  Unavailable until the pair is dissolved, and its members return as
-  standalone rows.
-- A Model detail switch on the receivers page. Off by default, it hides the
-  parenthetical in model names: MacBook Air (M2, 2022) becomes MacBook Air.
+- Multi-device playback: one stream reaches several receivers at once, each
+  with its own volume, channel, and flyout row; a member that leaves ends
+  only its own playback while the rest continue, with a retry notice.
+- Software stereo combos: link any two AirPlay 2 receivers into one stereo
+  target, across the models and generations Apple's official pairing won't
+  mix; hot side swap, one shared volume, in-place editing and unlink.
+- A Model detail switch on the receivers page hides the parenthetical in
+  model names.
 
 ### Changed
 
-- Launch auto-connect accepts several receivers. Toggling one receiver no
-  longer clears the others; the launch connects every flagged receiver as
-  one cohort. A receiver linked into a combo hands its flag to the combo.
+- Launch auto-connect accepts several receivers; toggling one no longer
+  clears the others, and a combo takes over its members' flags.
 - The stability verdict and the retransmit and underrun counters read the
-  trailing 60 seconds, so a join's padding blip clears instead of pinning
-  the card for the whole session.
-- Receiver rows show the state their title needs: a stereo pair's online
-  count, the password and authentication chips, and the launch chip; the
-  second line carries the address, channel, model, and system version. The
-  flyout is the only surface that keeps model identifiers.
-- The receivers page gives each section its create action: standalone
-  receivers add from the section head, stereo combos create there, and an
-  empty section keeps one dashed row. The enabled section is renamed
-  Standalone receivers.
-- The flyout playback head shows only the effective latency; the codec and
-  sync notes leave the line. Flyout rows drop their selection tint: rows
-  are peers, and the device section head carries Disconnect all for two or
-  more live targets.
-- The flyout's latency segments center their icon-and-label pairs,
-  matching the lamp, channel, and cover controls.
+  trailing 60 seconds; a join's transient blip no longer lasts the session.
+- Receiver rows carry the chips and second line their title needs; only the
+  flyout keeps model identifiers.
+- Each receivers-page section carries its own create action; the enabled
+  section is renamed Standalone receivers.
+- The flyout playback head shows the effective latency only; rows drop
+  their selection tint, and two or more live targets get Disconnect all.
+- The flyout's latency segments center their icon-and-label pairs, matching
+  the lamp, channel, and cover controls.
 
 ### Fixed
 
-- Launch auto-connect no longer waits forever for a flagged receiver that
-  never reports an address: after a grace period it drops that row and
-  connects the rest, and the dropped row keeps its flag for the next start.
-- A receiver that answers from more than one network address keeps its event
-  replies inside a multi-device session: the cohort routes them by the
-  connection they arrived on, not by the address it dialed.
-- Connecting with nothing playing no longer reports phantom underruns:
-  silence padding counts only while the ring is being fed.
-- A receiver that refuses its saved password opens the password prompt
-  instead of tearing the session down; the survivors keep playing and no
-  retry ladder runs.
-- Dissolving an official stereo pair now de-synthesizes the pair within one
-  discovery cycle, and a member's own row returns when the pair stops
-  advertising.
-- Apple Music's idle thumbnail, a transparent frame with no opaque pixel,
-  no longer draws a white line around the cover placeholder.
-- Combo corrections: the create picker excludes the receiver the other side
-  already holds, a stereo target drops its channel button, swapping sides
-  twice restores the original sides, a pair member cannot be linked or
-  launched alone, and adding a receiver that just went offline is refused
-  before a healthy cohort stops.
-- The audit's surface fixes: the combo create entry waits for two eligible
-  receivers, a refused save, link, or add reports on the receivers page, a
-  dismissed or expired notice resizes the flyout, a collapsed offline combo
-  reads Offline, and the tray draws the mixed-size combo glyph.
+- Launch auto-connect no longer waits forever for a receiver that never
+  reports an address; the flag is kept.
+- Replies from a receiver with several addresses are routed by their
+  connection and no longer cross into another session.
+- Connecting with nothing playing no longer reports phantom underruns.
+- A receiver that refuses its saved password opens the password prompt, and
+  the survivors keep playing.
+- Dissolving an official stereo pair returns the members' own rows within
+  one discovery cycle.
+- Apple Music's idle transparent thumbnail no longer draws a white line
+  around the cover placeholder.
+- Combo corrections: the create picker excludes the other side's receiver,
+  a stereo target drops its channel button, swapping sides twice restores
+  the original sides, a pair member cannot be linked or launched alone, and
+  an offline add is refused without stopping the playing combo.
+- Interface corrections: the combo create entry waits for two eligible
+  receivers, a refused save reports on the page, notices resize the flyout,
+  an offline combo reads Offline, and the tray draws the mixed-size combo
+  glyph.
 - Chips and mixer marks sit level with the text beside them.
 
 ## 0.6.4 - 2026-11-17
@@ -202,55 +133,37 @@ release notes.
 
 ### Changed
 
-- The tray menu is rebuilt around the session. Up to six receiver rows
-  connect or switch, the in-session row is disabled, and one session row
-  carries cancel, disconnect, or retry. More than six receivers open the
-  receivers page, and an empty menu offers a rescan. The ambient light
-  becomes a submenu with a preview of every choice, a check on the current
-  one, and Last used on the stored choice while the light is off. The update
-  row appears only when an update can be downloaded or installed. Local mute
-  leaves the menu; the Connection page keeps the switch.
-- The interface follows the desktop text scale. At 125% and above both
-  windows zoom as a whole, so labels, values, and rows grow together instead
-  of clipping; high contrast keeps the design palette.
-- The media card's head places its app icon, name, and session switch on one
-  top-aligned line, with an 18-DIP icon and a 20-DIP switch on the card's
-  10-DIP inset.
+- The tray menu is rebuilt around the session: six receiver rows to connect
+  or switch, one session row for cancel, disconnect, or retry, and an
+  ambient submenu with previews; the update row appears only when an update
+  applies.
+- The interface follows the desktop text scale; labels, values, and rows
+  grow together without clipping.
+- The media card's head places its app icon, name, and session switch on
+  one line.
 
 ### Fixed
 
-- A cold start to a stereo pair lights both top displays. A remembered pair
-  keeps its members' OS version before discovery answers, and a pair member
-  announces playback before its first cover, so the second display no longer
-  stays dark until its glass is tapped.
-- Ambient light changes made during playback reach the second HomePod's top
-  display again; the pair's member sync is seeded at session start.
-- Retry after the automatic reconnect attempts are used up starts a fresh
-  backoff. A failed manual retry no longer leaves the row permanently
-  stopped.
+- A cold start to a stereo pair lights both top displays.
+- Ambient light changes made during playback reach the second HomePod's
+  top display again.
+- Retry after the reconnect attempts are used up starts a fresh backoff; a
+  failed manual retry no longer leaves the row stopped.
 
 ## 0.6.3 - 2026-11-14
 
 ### Added
 
-- Per-app capture on the Mac. The Capture settings list running applications
-  with their icons; pick one or more, and the selection streams through one
-  tap. Audio helpers fold into the app whose bundle ID prefixes theirs. The
-  selection keeps bundle IDs, so it survives restarts. The capture status
-  names the selection count and warns when an app is missing or is waiting
-  for its first sound.
-- Quick actions in the tray menu. A right click lists one row per visible
-  receiver, with the connected receiver in the accent color; when no row is
-  the target, Connect to last receiver follows. Mute local output and the
-  ambient light toggle from the same menu, and the mute row reads Unmute
-  local output while the preference is on.
+- Per-app capture on the Mac: pick one or more running applications and
+  stream only their audio; the selection survives restarts.
+- Quick actions in the tray menu: one row per receiver, the playing one in
+  the accent color, with mute and ambient light in the same menu.
 
 ### Changed
 
-- Connecting another receiver while streaming switches to it in place. The
-  local mute survives the switch, and the previous output comes back if the
-  new session fails. While streaming, the panel offers Connect on the other
-  online rows.
+- Connecting another receiver while streaming switches to it in place; the
+  local mute survives, and the previous output returns if the new session
+  fails.
 - The local mute survives a latency change that restarts the stream.
 - The playback card orders media, latency, and volume on one content column.
   The volume row shows its integer percent on one line, the latency glyphs
@@ -263,11 +176,8 @@ release notes.
 
 ### Fixed
 
-- An unknown receiver volume no longer means full scale. When the AP2
-  handshake has no usable initial volume, or reports -144 (mute), the sender
-  sends no volume command and the receiver keeps its own level. A malformed
-  value is no longer read as zero, a value below -144 clamps to mute, and the
-  1 Hz volume poll follows the same rule.
+- An unknown receiver volume no longer means full scale, and a malformed
+  value no longer reads as zero.
 - The English flyout's latency segment shows the single word Low instead of
   a truncated label, and the capture page says System audio, or one or more
   apps. instead of a single app.
@@ -276,22 +186,20 @@ release notes.
 
 ### Added
 
-- The Mac build updates in place from the signed release feed, the same path
-  Windows uses. Until a Developer ID signs the build, an update can ask again
-  for system-audio capture and Keychain access.
-- A saved-pairing notice. When the app cannot read the pairing data, the tray
-  panel shows a notice under the receiver card; its dialog explains the reset
-  and offers to pair again or stop showing it. The unreadable file is moved
-  aside and the credential store is rebuilt, so the next pairing can save its
-  key.
+- The Mac build updates in place from the signed release feed; without a
+  Developer ID signature, an update can ask again for capture and Keychain
+  access.
+- A saved-pairing notice: when the pairing data cannot be read, the tray
+  panel shows a notice offering to pair again or stop showing it; the
+  unreadable file is moved aside and saving works again.
 
 ### Changed
 
 - Every engine error follows the app language. An English install no longer
   shows Chinese text for a failed connect, receiver command, or update.
 - A new install advertises its sender name in the app language.
-- Every capture endpoint stays selectable. Duplicate names get a number
-  suffix, and a follow-system snapshot no longer leaves a stale device label.
+- Duplicate capture endpoint names get a number suffix, and a follow-system
+  switch no longer leaves a stale device label.
 - The tray menu icons are drawn from the interface's vector set.
 - The Mac build holds off App Nap while connecting, pairing, streaming, or
   reconnecting.
@@ -301,11 +209,9 @@ release notes.
 
 ### Fixed
 
-- The Mac build mutes the local output while connected. The mute had failed
-  on every connection, so the local speakers kept playing alongside the
-  receiver.
-- The Mac capture path does not lock or allocate on the audio thread, and the
-  level analysis runs off it, which keeps capture smooth under load.
+- The Mac build now mutes the local output while connected.
+- The Mac capture path no longer locks or allocates on the audio thread
+  and stays smooth under load.
 - A retransmit request is answered only to the session's receiver and is
   bounded, so a forged request cannot reflect audio to another address.
 - Session keys are cleared when a session ends, and an audio packet that
@@ -328,21 +234,15 @@ release notes.
 
 ### Added
 
-- Ambient light idle standby. After the chosen period without playback
-  (Never, 1, 5, 10, or 30 minutes; 30 by default) the HomePod top display
-  turns off, and the first sound turns it on again. The tray panel shows a
-  Standby chip, and its footer says the display wakes when sound plays.
-- The connection page health card. It shows the receiver's own reported
-  processing time and the session's stability. A stereo pair reports the
-  higher member's time; a receiver that reports none reads Not reported.
-  Latency mode and receiver processing measure different stages and are
-  never added.
+- Ambient light idle standby: after the chosen period without playback the
+  HomePod top display turns off, and sound turns it on again.
+- The connection page health card shows the receiver's reported processing
+  time and the session's stability.
 - The filled receiver glyphs for HomePod, HomePod mini, Apple TV, AirPort
   Express, and the Mac laptop, mini, studio, and desktop forms. A Mac's form
   follows its model identifier.
-- Session takeover. When another device takes over the receiver, the app
-  shows Taken over by another device and offers Reconnect instead of
-  reconnecting in a loop.
+- Session takeover shows Taken over by another device and offers Reconnect
+  instead of looping.
 - A receiver that runs on this computer is never a target. It appears in the
   hidden group with a Local chip, is never auto-connected, and the app
   refuses to connect to it.
@@ -382,12 +282,9 @@ release notes.
 
 ### Added
 
-- macOS support on Apple Silicon (macOS 14.4+). System audio is captured
-  with a Core Audio process tap, credentials use the login Keychain, the
-  media card reads the system media session through a bundled MediaRemote
-  adapter, and the build ships as an app bundle and a dmg. The mac build is
-  ad-hoc signed and its updater stays off until a signed, notarized feed
-  exists.
+- macOS support on Apple Silicon: system audio capture through a Core
+  Audio process tap, credentials in the login Keychain, and the media card
+  reading the system media session.
 - The media card names the app playing and shows its icon, resolved from
   the Windows shell's Applications folder, then the running executable's
   version resource. An app without an icon shows the name alone.
@@ -443,33 +340,25 @@ release notes.
 
 ### Added
 
-- The Now Playing card in the flyout. It reads the Windows media session
-  and shows the app, cover, title, artist, a live five-band meter, elapsed
-  and remaining time, and the transport controls the session reports. The
-  session-switch arrow moves between open media sessions.
-- The Now Playing settings page. It controls the card's display master,
-  the cover mode (none, default, or the media artwork), cover colors, the
-  audio level, playback controls, and the receiver track-info push.
-- Ambient light. Six palettes plus a default reset paint the top display
-  of a HomePod on software 27.2 through the Now Playing cover. Choose the
-  preset in the Ambient light settings page or the flyout's ambient card.
-  With the light off the receiver keeps its default or the media cover.
-- Receiver cover art. The media thumbnail now reaches the receiver as an
-  image on the encrypted control channel. The ambient image and the
-  track-info cover share one slot; the light takes it while it is on.
-- Mute the PC output. A connection switch mutes the local render endpoint
-  while a session streams and restores its earlier state on disconnect,
-  quit, or when the switch is turned off. A guard file undoes the mute
-  after a crash. The settings note warns when the driver lets WASAPI
-  loopback capture survive the mute.
+- The Now Playing card in the flyout: app, cover, title, artist, a live
+  meter, elapsed and remaining time, and the transport controls; the arrow
+  switches between media sessions.
+- The Now Playing settings page: the display switch, cover mode, cover
+  colors, the audio level, playback controls, and the receiver track-info
+  push.
+- Ambient light: six presets plus a default reset paint the HomePod top
+  display on software 27.2 and later; with the light off the receiver keeps
+  its cover.
+- Receiver cover art: the media thumbnail reaches the receiver on the
+  control channel; the light takes the slot while it is on.
+- Mute the PC output while streaming; the earlier state returns on
+  disconnect, quit, or the switch, and a crash guard restores it too.
 - Appearance. The General page follows Windows, light, or dark, and both
   windows repaint when the choice changes.
 - The About page. It shows the version, the project links, the GPL
   license, and the third-party notices.
-- Directed discovery. A unicast pass over the ARP neighbors and the
-  remembered hosts finds receivers that miss the multicast browse, so a
-  HomePod that never answers multicast is still found and can be reached
-  after a restart.
+- Directed discovery finds receivers that miss the multicast browse, so a
+  HomePod is still found and reachable after a restart.
 
 ### Changed
 
@@ -491,12 +380,10 @@ release notes.
 
 ### Fixed
 
-- The cover art now reaches the receiver. The sender emitted the image,
-  but the engine passed an empty thumbnail and the app's change key held
-  only the text.
+- The cover art now reaches the receiver; the engine passed an empty
+  thumbnail.
 - A song change no longer replaces the ambient light, and turning the
-  light off hands the cover slot back to the media artwork or the origin
-  image.
+  light off hands the slot back to the artwork.
 - A stereo group name arrives as RFC 1035 byte escapes in the TXT `gpn`
   field and is now decoded, so a UTF-8 name such as the Chinese for
   "bedroom" no longer appears as escapes.
@@ -511,23 +398,16 @@ release notes.
 
 ### Added
 
-- Receiver management on the settings Receivers page. Add a receiver by IP
-  or hostname when mDNS cannot find it, edit or remove rows, hide them from
-  the flyout, and set one auto-connect target. Each receiver keeps its own
-  DSP/DAC delay and a password stored with DPAPI. The new `receivers.json`
-  registry persists discovered receivers across a power-off.
-- Latency modes. Low 200 ms, standard 1.5 s, stable 2 s, or a custom value
-  from 20 to 2000 ms, chosen in the flyout or on the Audio page. The ALAC
-  line shows the resolved latency with the receiver's own delay, and a live
-  change restarts the stream with a spinner while the last streaming state
-  stays on screen.
-- Tray animation. The connect and stream faces animate at 12 frames per
-  100 ms. The General page has a Tray animation switch, on by default, and
-  Windows animation effects off holds the static face.
-- Updates in settings. The Updates page shows available, downloading, ready,
-  and failed states plus the release-notes history. The notes dialog follows
-  the app language, and a found update appears as a flyout chip and a tray
-  tooltip without taking focus.
+- Receiver management on the Receivers page: add by IP or hostname, edit,
+  remove, hide, and one auto-connect target; each receiver keeps its own
+  delay and password, and discovered receivers persist across a power-off.
+- Latency modes: low 200 ms, standard 1.5 s, stable 2 s, or custom
+  20-2000 ms; a live change restarts the stream in place.
+- Tray animation for the connect and stream faces; the General page can
+  turn it off, and Windows animation effects off holds the static face.
+- Updates in settings: available, downloading, ready, and failed states
+  plus the release history; a found update appears as a flyout chip and a
+  tray tooltip without taking focus.
 - Stereo groups prompt for a member's receiver password and reconnect the
   pair after it is entered.
 
