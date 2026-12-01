@@ -47,7 +47,11 @@ level-analysis worker, both behind bounded queues:
   runs its own loop, and a cohort adds one forwarder per member.
 - **The capture goroutine** owns the platform capture leaf (WASAPI on
   Windows, the Core Audio tap on macOS), converts and resamples, and writes
-  the ring buffer or the stereo fanout. It never touches the network.
+  the ring buffer or the stereo fanout. It never touches the network. On
+  Windows it also runs at time-critical priority: the event-driven loopback
+  buffer is one 20 ms period, and under a power-saving plan a normal-priority
+  thread can be deferred a full scheduler quantum, lose the packet, and pad
+  audible silence once the cushion is low.
 
 The app also polls the platform Now Playing source every two seconds
 (`internal/nowplaying`): SMTC on Windows, the MediaRemote adapter on macOS.

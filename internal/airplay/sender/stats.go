@@ -41,6 +41,9 @@ type Stats struct {
 	// CushionCorrPPM is the cushion controller's current content-rate
 	// correction in ppm; 0 means no correction.
 	CushionCorrPPM float64
+	// CushionSat reports the correction clamped at the rail: the loop has no
+	// authority left over the capture deficit, so the cushion drains into pads.
+	CushionSat bool
 	// FramesSent is the media frame count the pacer has put on the wire, so a
 	// diagnostic can report the actual media rate against the wall clock.
 	FramesSent uint64
@@ -83,6 +86,7 @@ func (s *Sender) Stats() Stats {
 		}
 	}
 	stats.CushionCorrPPM = s.media.correctionPPM()
+	stats.CushionSat = s.media.saturated
 	stats.FramesSent = s.framesSent
 	return stats
 }

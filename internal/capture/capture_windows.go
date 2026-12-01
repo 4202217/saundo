@@ -49,6 +49,7 @@ var (
 
 	ole32                   = syscall.NewLazyDLL("ole32.dll")
 	kernel32                = syscall.NewLazyDLL("kernel32.dll")
+	avrt                    = syscall.NewLazyDLL("avrt.dll")
 	procCoInitializeEx      = ole32.NewProc("CoInitializeEx")
 	procCoUninitialize      = ole32.NewProc("CoUninitialize")
 	procCoCreateInstance    = ole32.NewProc("CoCreateInstance")
@@ -57,6 +58,13 @@ var (
 	procCreateEventW        = kernel32.NewProc("CreateEventW")
 	procWaitForSingleObject = kernel32.NewProc("WaitForSingleObject")
 	procCloseHandle         = kernel32.NewProc("CloseHandle")
+	procGetCurrentThread    = kernel32.NewProc("GetCurrentThread")
+	procGetThreadPriority   = kernel32.NewProc("GetThreadPriority")
+	procSetThreadPriority   = kernel32.NewProc("SetThreadPriority")
+	// AvSetMmThreadCharacteristicsW joins a multimedia task (MMCSS); the
+	// revert leaves it on Stop.
+	procAvSetMmThreadCharacteristics    = avrt.NewProc("AvSetMmThreadCharacteristicsW")
+	procAvRevertMmThreadCharacteristics = avrt.NewProc("AvRevertMmThreadCharacteristics")
 )
 
 const (
@@ -77,10 +85,21 @@ const (
 	audclntStreamFlagsEventCB   = 0x00040000
 	audclntStreamFlagsNoPersist = 0x00080000
 
-	audclntBufferFlagsSilent = 0x2
+	// audclntBufferFlagsDataDiscontinuity marks a packet after a gap in the
+	// render stream: its content may hold a hole or stale samples.
+	audclntBufferFlagsDataDiscontinuity = 0x1
+	audclntBufferFlagsSilent            = 0x2
 
 	waitObject0 = 0
 	waitFailed  = 0xFFFFFFFF
+
+	// threadPriorityTimeCritical is THREAD_PRIORITY_TIME_CRITICAL within the
+	// process's normal class. The loopback buffer is one 20 ms period, and a
+	// normal-priority thread can be deferred a full scheduler quantum (about
+	// 15 ms) when the machine runs a power-saving plan: the engine then
+	// overwrites the packet before the pull reads it, and the lost frame
+	// becomes an audible pad once the cushion is low.
+	threadPriorityTimeCritical = 15
 
 	initBuffer100ns = 200000 // 20 ms, AirFlash's shared-mode loopback buffer
 )
@@ -157,11 +176,43 @@ func Start(cfg Config) (*Source, error) {
 	return s, nil
 }
 
+// raiseCaptureThreadPriority lifts the calling thread into the multimedia
+// scheduler's Audio class, which also keeps the core out of the low-power
+// states a power-saving plan would otherwise use, and falls back to
+// time-critical priority where MMCSS is unavailable. It returns the undo. It
+// must run on the capture goroutine's pinned thread: the restore has to stay
+// on that thread too. A failed call changes nothing.
+func raiseCaptureThreadPriority() (restore func()) {
+	cur, _, _ := procGetCurrentThread.Call()
+	if cur == 0 {
+		return func() {}
+	}
+	prev, _, _ := procGetThreadPriority.Call(cur)
+	name, err := syscall.UTF16PtrFromString("Audio")
+	var task uint32
+	taskHandle := uintptr(0)
+	if err == nil {
+		taskHandle, _, _ = procAvSetMmThreadCharacteristics.Call(
+			uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(&task)))
+	}
+	if taskHandle == 0 {
+		procSetThreadPriority.Call(cur, threadPriorityTimeCritical)
+	}
+	return func() {
+		if taskHandle != 0 {
+			procAvRevertMmThreadCharacteristics.Call(taskHandle)
+			return
+		}
+		procSetThreadPriority.Call(cur, prev)
+	}
+}
+
 // run drives capture on a thread pinned for COM. It sends exactly one value
 // on ready: nil once the first stream is open, or the reason it could not.
 func (s *Source) run(ready chan<- error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
+	defer raiseCaptureThreadPriority()()
 	defer close(s.done)
 
 	balance, err := comInit()
@@ -364,6 +415,7 @@ func (st *stream) pump(s *Source, en uintptr, follow bool) error {
 			// reconfigured) and can arrive spuriously, so it is not an error.
 			st.push(data, frames, flags, s.cfg.Ring)
 			s.addFrames(frames)
+			s.addFlags(flags)
 			if hr := comCall(st.capture, 4, uintptr(frames)); failed(hr) { // ReleaseBuffer
 				return hresult("IAudioCaptureClient.ReleaseBuffer", hr)
 			}
@@ -386,6 +438,19 @@ func (st *stream) push(data uintptr, frames, flags uint32, r ring.Sink) {
 		st.conv.convert(dst, src)
 	}
 	r.Push(dst)
+}
+
+// addFlags counts the buffer flags that mark holes in the delivered content:
+// DATA_DISCONTINUITY (the render side had a gap) and SILENT (the engine says
+// the packet is digital silence). Both count as real frames in the delivery
+// rate, so neither shows in any other counter.
+func (s *Source) addFlags(flags uint32) {
+	if flags&audclntBufferFlagsDataDiscontinuity != 0 {
+		s.flagDisc.Add(1)
+	}
+	if flags&audclntBufferFlagsSilent != 0 {
+		s.flagSilent.Add(1)
+	}
 }
 
 // parseMixFormat validates the device mix format and builds its converter.

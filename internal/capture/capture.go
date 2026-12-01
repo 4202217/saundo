@@ -71,7 +71,13 @@ type Stats struct {
 	Apps    []string
 	Frames  uint64
 	Dropped uint64
-	Errors  uint64
+	// Discontinuities and Silent count packets whose buffer flags mark a
+	// hole in the delivered content: a render-side gap (the packet may carry
+	// stale or partial samples) or digital silence riding along as real
+	// frames. Windows loopback reports both; other platforms leave them 0.
+	Discontinuities uint64
+	Silent          uint64
+	Errors          uint64
 	// OpenSeq increments on every successful stream open, including a
 	// same-rate reopen after a device switch. The engine uses it as the
 	// generation boundary for the sink.
@@ -94,7 +100,14 @@ type Source struct {
 	apps    []string
 	frames  atomic.Uint64
 	dropped atomic.Uint64
-	errors  uint64
+	// flagDisc and flagSilent count delivered packets whose buffer flags mark
+	// a hole in the content: a render-side gap or digital silence riding
+	// along as real frames. Neither shows in the frame rate or any other
+	// counter, so they are the fingerprint of a glitch that entered the
+	// stream before capture.
+	flagDisc   atomic.Uint64
+	flagSilent atomic.Uint64
+	errors     uint64
 	// muteReq is the per-app tap's desired local-output state. Only the
 	// darwin leaf reads it; other platforms leave it false.
 	muteReq atomic.Bool
@@ -125,14 +138,16 @@ func (s *Source) Stats() Stats {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return Stats{
-		Running: s.running,
-		Rate:    s.rate,
-		Device:  s.device,
-		Apps:    append([]string(nil), s.apps...),
-		Frames:  s.frames.Load(),
-		Dropped: s.cfg.Ring.Dropped() + s.dropped.Load(),
-		Errors:  s.errors,
-		OpenSeq: s.openSeq,
+		Running:         s.running,
+		Rate:            s.rate,
+		Device:          s.device,
+		Apps:            append([]string(nil), s.apps...),
+		Frames:          s.frames.Load(),
+		Dropped:         s.cfg.Ring.Dropped() + s.dropped.Load(),
+		Discontinuities: s.flagDisc.Load(),
+		Silent:          s.flagSilent.Load(),
+		Errors:          s.errors,
+		OpenSeq:         s.openSeq,
 	}
 }
 

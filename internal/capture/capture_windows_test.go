@@ -5,6 +5,7 @@ package capture
 import (
 	"fmt"
 	"math"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -292,4 +293,29 @@ func playTone(d time.Duration) error {
 		procWaitForSingleObject.Call(ev, 100)
 	}
 	return nil
+}
+
+// TestTheCaptureThreadRunsTimeCritical pins the scheduler fix. The loopback
+// buffer is one 20 ms period; under a power-saving plan a normal-priority
+// capture thread can wait a full scheduler quantum for its event, the engine
+// overwrites the packet, and the loss surfaces as a pad once the cushion is
+// low. raiseCaptureThreadPriority must lift the thread above normal (MMCSS
+// where available, time-critical priority otherwise) and its undo must put the
+// old level back, because the runtime reuses the OS thread.
+func TestTheCaptureThreadRunsTimeCritical(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	cur, _, _ := procGetCurrentThread.Call()
+	before, _, _ := procGetThreadPriority.Call(cur)
+
+	restore := raiseCaptureThreadPriority()
+	raised, _, _ := procGetThreadPriority.Call(cur)
+	if int32(raised) <= int32(before) {
+		t.Fatalf("capture thread priority = %d, want above the original %d", int32(raised), int32(before))
+	}
+	restore()
+	after, _, _ := procGetThreadPriority.Call(cur)
+	if after != before {
+		t.Fatalf("restore left priority %d, want the original %d", after, before)
+	}
 }

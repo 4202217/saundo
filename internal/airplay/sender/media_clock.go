@@ -30,6 +30,10 @@ type mediaClock struct {
 	corrPPM      float64
 	corrIntegral float64
 	cushionAt    time.Time
+	// saturated reports whether the last steer clamped the correction at the
+	// rail: the loop has no authority left, so a capture deficit beyond it
+	// drains the cushion into pads.
+	saturated bool
 }
 
 // elapsedFrames is the number of 44.1 kHz media frames since epoch, and zero
@@ -133,6 +137,7 @@ func (c *mediaClock) steerCushion(now time.Time, frames, target int) {
 	e := float64(frames - target)
 	c.corrIntegral = clampCushionPPM(c.corrIntegral + cushionKi*e)
 	c.corrPPM = clampCushionPPM(cushionKp*e + c.corrIntegral)
+	c.saturated = c.corrPPM >= cushionMaxPPM || c.corrPPM <= -cushionMaxPPM
 }
 
 // holdCushion makes the next sample start a fresh interval. A resume trims the

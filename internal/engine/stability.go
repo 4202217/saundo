@@ -99,6 +99,10 @@ type sessionStability struct {
 	clockAt       time.Time
 	capAt         time.Time
 	capFrames     uint64
+	flagAt        time.Time
+	flagDisc      uint64
+	flagSilent    uint64
+	satPrev       []bool
 }
 
 // observe folds the transport's current counters into the windows and
@@ -148,37 +152,79 @@ func (e *Engine) logClockDiag(now time.Time) {
 	}
 	e.stability.clockAt = now
 	// The capture delivery rate over the interval: below ~48000 fps means the
-	// source or the endpoint is starving the sender, above means a burst.
+	// source or the endpoint is starving the sender, above means a burst. The
+	// flag deltas count packets whose buffer flags mark a hole in the
+	// content: a glitch that entered the stream before capture shows there
+	// and nowhere else. A negative delta after a counter reset reports 0.
 	capFPS := -1.0
+	dc, sil := int64(-1), int64(-1)
 	if e.capture != nil {
-		frames := e.capture.Stats().Frames
+		cs := e.capture.Stats()
+		frames := cs.Frames
 		if !e.stability.capAt.IsZero() {
 			if dt := now.Sub(e.stability.capAt).Seconds(); dt > 0 {
 				capFPS = float64(frames-e.stability.capFrames) / dt
 			}
 		}
 		e.stability.capAt, e.stability.capFrames = now, frames
+		if !e.stability.flagAt.IsZero() {
+			dc = int64(cs.Discontinuities) - int64(e.stability.flagDisc)
+			sil = int64(cs.Silent) - int64(e.stability.flagSilent)
+			if dc < 0 {
+				dc = 0
+			}
+			if sil < 0 {
+				sil = 0
+			}
+		}
+		e.stability.flagAt, e.stability.flagDisc, e.stability.flagSilent = now, cs.Discontinuities, cs.Silent
 	}
 	members := e.tr.Stats()
 	peers := e.tr.PTPPeers()
 	if len(peers) == len(members) {
 		for i, p := range peers {
-			e.logf("clock: %s ptp offset %.6f s ready=%v cushion=%d frames corr=%.0f ppm media=%d cap=%.0f fps underruns=%d",
+			e.logf("clock: %s ptp offset %.6f s ready=%v cushion=%d frames corr=%.0f ppm media=%d cap=%.0f fps underruns=%d dc=%d sil=%d",
 				p.Name, p.OffsetMS/1000, p.Ready, members[i].CushionFrames, members[i].CushionCorrPPM,
-				members[i].FramesSent, capFPS, members[i].Underruns)
+				members[i].FramesSent, capFPS, members[i].Underruns, dc, sil)
 		}
-		return
-	}
-	for _, p := range peers {
-		e.logf("clock: %s ptp offset %.6f s ready=%v cap=%.0f fps", p.Name, p.OffsetMS/1000, p.Ready, capFPS)
-	}
-	for i, st := range members {
-		name := ""
-		if i < len(e.plan.members) {
-			name = e.plan.members[i].device.Name
+	} else {
+		for _, p := range peers {
+			e.logf("clock: %s ptp offset %.6f s ready=%v cap=%.0f fps", p.Name, p.OffsetMS/1000, p.Ready, capFPS)
 		}
-		e.logf("clock: %s cushion=%d frames corr=%.0f ppm media=%d underruns=%d",
-			name, st.CushionFrames, st.CushionCorrPPM, st.FramesSent, st.Underruns)
+		for i, st := range members {
+			name := ""
+			if i < len(e.plan.members) {
+				name = e.plan.members[i].device.Name
+			}
+			e.logf("clock: %s cushion=%d frames corr=%.0f ppm media=%d underruns=%d",
+				name, st.CushionFrames, st.CushionCorrPPM, st.FramesSent, st.Underruns)
+		}
+	}
+	e.reportSaturation(members)
+}
+
+// reportSaturation logs the edge when a member's cushion controller first
+// clamps at the rail: the capture deficit has outrun the loop's authority,
+// the cushion drains into pads until it recovers, and the pads are audible
+// on real content.
+func (e *Engine) reportSaturation(members []sender.Stats) {
+	if len(e.stability.satPrev) != len(members) {
+		e.stability.satPrev = make([]bool, len(members))
+		for i, m := range members {
+			e.stability.satPrev[i] = m.CushionSat
+		}
+	} else {
+		for i, m := range members {
+			if m.CushionSat && !e.stability.satPrev[i] {
+				name := ""
+				if i < len(e.plan.members) {
+					name = e.plan.members[i].device.Name
+				}
+				e.logf("cushion controller saturated at %.0f ppm (%s): capture is under-delivering real time; padded audio likely",
+					m.CushionCorrPPM, name)
+			}
+			e.stability.satPrev[i] = m.CushionSat
+		}
 	}
 }
 
