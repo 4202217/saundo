@@ -1,4 +1,4 @@
-<!-- reviewed-through: 2026-11-28 -->
+<!-- reviewed-through: 2026-12-01 -->
 
 # Implementation overview
 
@@ -352,14 +352,24 @@ failure with a refused password is not retried: the sender marks it (`PasswordRe
    checks stored credentials, and picks the pairing path from the device's
    auth kind. `buildPlan` then derives every member, its latency, volume and
    channel, pair identity, and the one clock role. For the launch auto-connect, the
-   registry's cached address, members, features, and auth let the engine
-   connect before discovery answers; discovery refreshes the view in
-   parallel. A remembered pair whose members both advertise as standalone
-   receivers is skipped (`autoconnect.go`), because the user unpaired it; the
-   launch starts idle so one receiver can be connected and the other added. A
-   flagged row with no address holds the launch for discovery up to
-   `autoPendingWait` (15 s), then drops with a log line and the rest launch;
-   the flag stays on the dropped row for the next app start. The cohort's
+   registry's cached address, members, features, and auth let a single or
+   manual receiver connect before discovery answers; discovery refreshes the
+   view in parallel. A relationship target — a software combo or a remembered
+   official pair — waits for this session's first discovery answer about its
+   members instead, because a pair can be made or dissolved while the app is
+   closed: a combo whose members now belong to one official pair hands the
+   launch to that pair (`TestComboAutoConnectHandsTheLaunchToTheOfficialPair`),
+   and a relationship row discovery never answers for drops at the deadline
+   instead of launching on the registry's word. The same gate covers a
+   standalone receiver that is a remembered member of a pair: it waits for
+   discovery and hands its launch to the pair rather than connecting one half.
+   A remembered pair whose
+   members both advertise as standalone receivers is skipped
+   (`autoconnect.go`), because the user unpaired it; the launch starts idle so
+   one receiver can be connected and the other added. A flagged row with no
+   address holds the launch for discovery up to `autoPendingWait` (15 s), then
+   drops with a log line and the rest launch; the flag stays on the dropped
+   row for the next app start. The cohort's
    per-member `forward` goroutine stamps every event with the member whose
    sockets it arrived on, so a receiver that answers UDP from an interface
    other than the dialed one still reaches its own sender in a multi-member

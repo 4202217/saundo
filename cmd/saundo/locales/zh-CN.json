@@ -167,6 +167,7 @@
   "actionDisconnect": "断开连接",
   "actionOffline": "离线",
   "actionConnect": "连接",
+  "actionSwitch": "切换",
   "commonSettings": "设置",
   "logTitle": "诊断日志",
   "logRecentLines": "{n, plural, other {最近 # 行}}",
@@ -711,6 +712,13 @@
   "comboTag": "立体声组合",
   "comboInvalid": "不可用",
   "comboInvalidReason": "成员已加入立体声组",
+  "comboInvalidReasonFor": "「{name}」已成为官方立体声对",
+  "@comboInvalidReasonFor": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "comboStillPlaying": "仍在播放",
   "receiverAddAction": "添加",
   "comboCreateAction": "创建组合",
   "errorDeviceOffline": "{name} 未连接，无法加入会话。",

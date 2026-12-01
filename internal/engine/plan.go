@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"saundo/internal/airplay/creds"
@@ -188,6 +189,68 @@ func (p sessionPlan) containsDevice(d device.Device) bool {
 		}
 	}
 	return false
+}
+
+// supersede reports the key set that swaps the live targets covering t's
+// receivers for t itself. It applies when t is a stereo group and the union
+// of the covered targets' members equals t's members exactly, so the swap
+// moves the same speakers from one row to another and drops nobody. The
+// returned keys are the live keys minus the covered targets, plus t's key.
+func (p sessionPlan) supersede(t receivers.Target) ([]string, bool) {
+	d := t.Device
+	if !d.IsStereoGroup() || len(d.Members) == 0 {
+		return nil, false
+	}
+	want := make(map[string]bool, len(d.Members))
+	for _, m := range d.Members {
+		ident := receiverIdentity(m)
+		if ident == "" {
+			return nil, false
+		}
+		want[ident] = true
+	}
+	drop := make(map[string]bool, len(p.targets))
+	covered := make(map[string]bool, len(want))
+	for i := range p.targets {
+		members := p.targetMembers(i)
+		all := len(members) > 0
+		for _, m := range members {
+			if !want[receiverIdentity(m.device)] {
+				all = false
+				break
+			}
+		}
+		if !all {
+			continue
+		}
+		drop[p.targets[i].key] = true
+		for _, m := range members {
+			covered[receiverIdentity(m.device)] = true
+		}
+	}
+	if len(drop) == 0 || len(covered) != len(want) {
+		return nil, false
+	}
+	out := make([]string, 0, len(p.targets)-len(drop)+1)
+	for _, pt := range p.targets {
+		if !drop[pt.key] {
+			out = append(out, pt.key)
+		}
+	}
+	out = append(out, t.Entry.Key)
+	return out, true
+}
+
+// receiverIdentity is one receiver's identity for overlap checks: the device
+// id when it has one, else the dialed endpoint.
+func receiverIdentity(d device.Device) string {
+	if d.ID != "" {
+		return "id:" + d.ID
+	}
+	if d.Host != "" && d.Port != 0 {
+		return "host:" + d.Host + ":" + strconv.Itoa(int(d.Port))
+	}
+	return ""
 }
 
 // connectedName is the status line's name: one target keeps its own name;

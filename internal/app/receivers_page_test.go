@@ -752,19 +752,31 @@ func TestInvalidComboRowIsMarked(t *testing.T) {
 	for i := range a.snap.Receivers {
 		if a.snap.Receivers[i].Key == "combo:01" {
 			a.snap.Receivers[i].Invalid = true
+			a.snap.Receivers[i].SuccessorName = "HomePods"
 		}
 	}
+	// A superseded combo that is still streaming must not read as unavailable
+	// on the screen that also shows it connected. The mark says it is playing
+	// and the line names the pair it yields to.
 	tt := ui.NewTester(a.settingsView, 720, 700)
-	if !tt.HasText(locales.ComboInvalid()) || !tt.HasText(locales.ComboInvalidReason()) {
-		t.Fatalf("the invalid combo row is not marked: %q", tt.Texts())
+	if tt.HasText(locales.ComboInvalid()) {
+		t.Fatalf("the playing superseded combo is still marked unavailable: %q", tt.Texts())
+	}
+	if !tt.HasText(locales.ComboStillPlaying()) || !tt.HasText(locales.ComboInvalidReasonFor("HomePods")) {
+		t.Fatalf("the superseded combo lost its live mark or the pair name: %q", tt.Texts())
 	}
 	if tt.HasText("2/2") {
 		t.Fatalf("the invalid combo still shows an online count: %q", tt.Texts())
 	}
+	// Idle, the same row is unavailable and still names the pair.
+	a.snap.ActiveTargets = nil
+	tt = ui.NewTester(a.settingsView, 720, 700)
+	if !tt.HasText(locales.ComboInvalid()) || !tt.HasText(locales.ComboInvalidReasonFor("HomePods")) {
+		t.Fatalf("the idle superseded combo is not marked: %q", tt.Texts())
+	}
 	// The flyout lists only connectable targets, so the invalid combo is not
 	// a row there at all. The engine's Visible projection drops it; model
 	// that here and assert the other rows still render.
-	a.snap.ActiveTargets = nil
 	a.snap.Targets = nil
 	a.snap.SelectedID = ""
 	a.selID = ""

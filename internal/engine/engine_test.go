@@ -1260,7 +1260,11 @@ func TestLatencySettingsReachStore(t *testing.T) {
 	}
 }
 
-func TestLaunchAutoConnectUsesCachedGroup(t *testing.T) {
+// TestLaunchAutoConnectWaitsForTheSurveyOnARememberedPair pins the launch gate
+// for a relationship: the registry's cached pair alone must not open a
+// session, because the pair may have been dissolved while the app was closed.
+// The first discovery answer that still shows the pair releases the launch.
+func TestLaunchAutoConnectWaitsForTheSurveyOnARememberedPair(t *testing.T) {
 	h := newHarness(t)
 	h.e.reg.Put(receivers.Entry{
 		Key: "stereo:tsid", Kind: receivers.KindDiscovered, Name: "Pair",
@@ -1273,9 +1277,21 @@ func TestLaunchAutoConnectUsesCachedGroup(t *testing.T) {
 	})
 	h.e.discovered = nil
 	h.e.rebuildTargets()
-	if !h.e.maybeAutoConnect() {
-		t.Fatal("launch auto-connect did not use the cached group")
+	if h.e.maybeAutoConnect() {
+		t.Fatal("auto-connect launched the remembered pair without a discovery answer")
 	}
+	if h.e.autoPendingAt.IsZero() {
+		t.Fatal("the pair did not join the discovery wait")
+	}
+	pair := device.Device{
+		ID: "stereo:tsid", Name: "Pair", StereoID: "tsid",
+		Host: "192.0.2.10", Port: 7000, Model: "AudioAccessory5,1", AirPlay2: true, Online: true,
+		Members: []device.Device{
+			{ID: "L", Name: "L", Host: "192.0.2.10", Port: 7000, Model: "AudioAccessory5,1", AirPlay2: true, Online: true},
+			{ID: "R", Name: "R", Host: "192.0.2.11", Port: 7000, Model: "AudioAccessory5,1", AirPlay2: true, Online: true},
+		},
+	}
+	h.e.setDevices([]device.Device{pair})
 	waitFor(t, func() bool { return h.e.selectedID == "stereo:tsid" })
 }
 

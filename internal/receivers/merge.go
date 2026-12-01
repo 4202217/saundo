@@ -20,6 +20,12 @@ type Target struct {
 	Entry   Entry
 	Invalid bool
 	Seen    bool
+	// SuccessorKey and SuccessorName name the official stereo pair that took
+	// the combo's members, when exactly one pair covers all of them. Empty
+	// when the members are scattered or unknown. The pair is the row to play
+	// through, so the mark can name it and the launch can hand over to it.
+	SuccessorKey  string
+	SuccessorName string
 }
 
 // Merge joins the registry with discovery's current view. It returns every
@@ -52,13 +58,13 @@ func Merge(reg Registry, discovered []device.Device, hasPassword func(key string
 	// only: the registry caches endpoints and preferences, it never asserts a
 	// relationship, so a remembered pair whose members advertise standalone is
 	// stale memory and neither invalidates a combo nor hides the members.
-	official := make(map[string]bool)
+	official := make(map[string]device.Device)
 	for _, d := range discovered {
 		if !d.IsStereoGroup() {
 			continue
 		}
 		for _, m := range d.Members {
-			official[m.ID] = true
+			official[m.ID] = d
 		}
 	}
 	out := make([]Target, 0, len(reg.Entries)+len(live))
@@ -125,13 +131,27 @@ func Merge(reg Registry, discovered []device.Device, hasPassword func(key string
 // official pair wins, so the row is marked instead of being used. A member
 // whose entry is gone renders from its cached name as an offline row, so the
 // combo stays visible and unlinkable instead of vanishing.
-func ComboTarget(e Entry, rows map[string]Target, official map[string]bool) Target {
+func ComboTarget(e Entry, rows map[string]Target, official map[string]device.Device) Target {
 	invalid := false
 	seen := len(e.Members) > 0
 	members := make([]device.Device, 0, len(e.Members))
+	// successors remembers the official pair behind each member. A combo
+	// hands over only when one pair covers every member: two members joining
+	// different pairs leave no single row to play through.
+	var successor device.Device
+	successorOK := true
 	for _, m := range e.Members {
-		if official[m.ID] {
+		if g, ok := official[m.ID]; ok {
 			invalid = true
+			if successorOK {
+				if successor.ID == "" {
+					successor = g
+				} else if g.ID != successor.ID {
+					successorOK = false
+				}
+			}
+		} else {
+			successorOK = false
 		}
 		row, ok := rows[m.ID]
 		if !ok {
@@ -144,7 +164,11 @@ func ComboTarget(e Entry, rows map[string]Target, official map[string]bool) Targ
 		}
 		members = append(members, row.Device)
 	}
-	return Target{Device: ComboDevice(e, members), Entry: e, Invalid: invalid, Seen: seen}
+	t := Target{Device: ComboDevice(e, members), Entry: e, Invalid: invalid, Seen: seen}
+	if successorOK && successor.ID != "" {
+		t.SuccessorKey, t.SuccessorName = successor.ID, successor.Name
+	}
+	return t
 }
 
 // ComboDevice builds the wire description of a stereo combo: one synthesized

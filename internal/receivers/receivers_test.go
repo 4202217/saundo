@@ -910,12 +910,57 @@ func TestMergeInvalidatesAComboWhoseMemberJoinedAnOfficialPair(t *testing.T) {
 	if !combo.Invalid {
 		t.Fatal("the combo whose members joined the official pair is not invalid")
 	}
+	if combo.SuccessorKey != "stereo:S1" || combo.SuccessorName != "卧室" {
+		t.Fatalf("successor = %q/%q, want the official pair that took the members",
+			combo.SuccessorKey, combo.SuccessorName)
+	}
 	if combo.Device.Online {
 		t.Fatal("an invalid combo still reads online")
 	}
 	if pair := byKey["stereo:S1"]; !pair.Device.Online {
 		t.Fatal("the official pair is not online")
 	}
+}
+
+// TestMergeNamesNoSuccessorWhenTheMembersJoinDifferentPairs pins the exact
+// cover: only one pair holding both members is a row to hand the launch to.
+// Two members split across two pairs leave no single successor.
+func TestMergeNamesNoSuccessorWhenTheMembersJoinDifferentPairs(t *testing.T) {
+	reg := Registry{Entries: []Entry{
+		{Key: "AA:00", Kind: KindDiscovered, Name: "HomePod L"},
+		{Key: "AA:01", Kind: KindDiscovered, Name: "HomePod R"},
+		{Key: "combo:01", Kind: KindCombo, Name: "书桌", Members: []Member{
+			{ID: "AA:00", Name: "HomePod L"}, {ID: "AA:01", Name: "HomePod R"},
+		}},
+	}}
+	left := device.Device{
+		ID: "stereo:S1", Name: "客厅", StereoID: "S1", Online: true,
+		Members: []device.Device{
+			discovered("AA:00", "HomePod L", "192.0.2.46", 7000),
+			discovered("AA:09", "HomePod 书房", "192.0.2.90", 7000),
+		},
+	}
+	right := device.Device{
+		ID: "stereo:S2", Name: "卧室", StereoID: "S2", Online: true,
+		Members: []device.Device{
+			discovered("AA:01", "HomePod R", "192.0.2.164", 7000),
+			discovered("AA:08", "HomePod 卧室", "192.0.2.80", 7000),
+		},
+	}
+	targets := Merge(reg, []device.Device{left, right}, nil)
+	for _, tg := range targets {
+		if tg.Entry.Key != "combo:01" {
+			continue
+		}
+		if !tg.Invalid {
+			t.Fatal("the split combo is not invalid")
+		}
+		if tg.SuccessorKey != "" || tg.SuccessorName != "" {
+			t.Fatalf("successor = %q/%q, want none for a split cover", tg.SuccessorKey, tg.SuccessorName)
+		}
+		return
+	}
+	t.Fatal("the combo row vanished")
 }
 
 // TestMergeLetsAStaleRememberedPairGo pins the observation rule: grouping

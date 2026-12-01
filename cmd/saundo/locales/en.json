@@ -251,6 +251,7 @@
   "actionDisconnect": "Disconnect",
   "actionOffline": "Offline",
   "actionConnect": "Connect",
+  "actionSwitch": "Switch",
   "commonSettings": "Settings",
   "logTitle": "Diagnostic log",
   "logRecentLines": "{n, plural, one {Last # line} other {Last # lines}}",
@@ -816,6 +817,13 @@
   "comboTag": "Stereo combo",
   "comboInvalid": "Unavailable",
   "comboInvalidReason": "A member now belongs to a stereo pair",
+  "comboInvalidReasonFor": "{name} is now an official stereo pair",
+  "@comboInvalidReasonFor": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "comboStillPlaying": "Still playing",
   "receiverAddAction": "Add",
   "comboCreateAction": "New combo",
   "errorDeviceOffline": "{name} is offline, so it cannot join the session.",

@@ -1124,6 +1124,16 @@ func (msgs Messages) ActionConnect() string {
 	return Catalog.Format(msgs.locale, "actionConnect", nil)
 }
 
+// ActionSwitch says "Switch"
+// in the language the app shows.
+func ActionSwitch() string { return In(i18n.Locale()).ActionSwitch() }
+
+// ActionSwitch says "Switch"
+// in the language of msgs.
+func (msgs Messages) ActionSwitch() string {
+	return Catalog.Format(msgs.locale, "actionSwitch", nil)
+}
+
 // CommonSettings says "Settings"
 // in the language the app shows.
 func CommonSettings() string { return In(i18n.Locale()).CommonSettings() }
@@ -4164,6 +4174,26 @@ func ComboInvalidReason() string { return In(i18n.Locale()).ComboInvalidReason()
 // in the language of msgs.
 func (msgs Messages) ComboInvalidReason() string {
 	return Catalog.Format(msgs.locale, "comboInvalidReason", nil)
+}
+
+// ComboInvalidReasonFor says "{name} is now an official stereo pair"
+// in the language the app shows.
+func ComboInvalidReasonFor(name string) string { return In(i18n.Locale()).ComboInvalidReasonFor(name) }
+
+// ComboInvalidReasonFor says "{name} is now an official stereo pair"
+// in the language of msgs.
+func (msgs Messages) ComboInvalidReasonFor(name string) string {
+	return Catalog.Format(msgs.locale, "comboInvalidReasonFor", map[string]any{"name": name})
+}
+
+// ComboStillPlaying says "Still playing"
+// in the language the app shows.
+func ComboStillPlaying() string { return In(i18n.Locale()).ComboStillPlaying() }
+
+// ComboStillPlaying says "Still playing"
+// in the language of msgs.
+func (msgs Messages) ComboStillPlaying() string {
+	return Catalog.Format(msgs.locale, "comboStillPlaying", nil)
 }
 
 // ReceiverAddAction says "Add"

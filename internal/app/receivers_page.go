@@ -399,7 +399,15 @@ func (a *App) receiverNameCol(c *ui.Context, p palette, v receivers.View, open b
 			ui.Text(c, v.Name).FontSize(13).FontWeight(500).TextColor(nameColor).
 				SingleLine().Ellipsis("…").Shrink(1)
 			if v.Invalid {
-				iconChip(c, p, iconAlert, locales.ComboInvalid(), chipDanger, v.Hidden)
+				// A superseded combo that is still streaming must not read as
+				// unavailable on the very screen that shows it connected. The
+				// live state wins the mark; the line under it names the pair
+				// that took over.
+				if a.receiverActive(v.Key) {
+					iconChip(c, p, iconAlert, locales.ComboStillPlaying(), chipNeutral, v.Hidden)
+				} else {
+					iconChip(c, p, iconAlert, locales.ComboInvalid(), chipDanger, v.Hidden)
+				}
 			} else {
 				if v.Stereo {
 					a.receiverOnlineChip(c, p, v)
@@ -422,8 +430,21 @@ func (a *App) receiverNameCol(c *ui.Context, p palette, v receivers.View, open b
 			}
 		})
 		sub := receiverDetail(v, a.cfg.ModelDetail)
+		if v.Invalid && a.receiverActive(v.Key) {
+			sub += " · " + locales.ComboStillPlaying()
+		}
 		ui.Text(c, sub).FontSize(11.5).TextColor(p.muted).SingleLine().Ellipsis("…")
 	})
+}
+
+// receiverActive reports whether the row's key is a live session target.
+func (a *App) receiverActive(key string) bool {
+	for _, id := range a.snap.ActiveTargets {
+		if id == key {
+			return true
+		}
+	}
+	return false
 }
 
 // receiverEditButton is the side button on an expanded manual row. It is

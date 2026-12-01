@@ -193,6 +193,49 @@ func (a *App) comboTag(c *ui.Context, p palette, d device.Device) {
 	}
 }
 
+// pairSwitchesSession reports whether clicking d would swap the live targets
+// covering its members for d itself. The engine does this when a stereo
+// group's members are exactly the live targets' members, the combo-to-
+// official-pair handover; the row says 切换 instead of pretending the pair is
+// idle.
+func (a *App) pairSwitchesSession(d device.Device) bool {
+	if !d.IsStereoGroup() || len(d.Members) == 0 || len(a.snap.ActiveTargets) == 0 {
+		return false
+	}
+	want := make(map[string]bool, len(d.Members))
+	for _, m := range d.Members {
+		if m.ID == "" {
+			return false
+		}
+		want[m.ID] = true
+	}
+	covered := make(map[string]bool, len(want))
+	for _, key := range a.snap.ActiveTargets {
+		v, ok := a.receiverViewFor(key)
+		if !ok {
+			return false
+		}
+		members := v.Device.Members
+		if len(members) == 0 {
+			members = []device.Device{v.Device}
+		}
+		all := true
+		for _, m := range members {
+			if !want[m.ID] {
+				all = false
+				break
+			}
+		}
+		if !all {
+			continue
+		}
+		for _, m := range members {
+			covered[m.ID] = true
+		}
+	}
+	return len(covered) == len(want)
+}
+
 // rowSubtitle is a plain row's second line: a target the engine is working on
 // says so, in the wording the session state already uses; every other row
 // keeps the channel, the family, and the system version; a combo names its
@@ -474,6 +517,10 @@ func (a *App) rowAction(c *ui.Context, p palette, d device.Device) {
 	case actionConnectDisabled:
 		textButton(c, p, locales.ActionConnect(), iconLink, p.faint, nil)
 	default:
+		if a.pairSwitchesSession(d) {
+			textButton(c, p, locales.ActionSwitch(), iconRefresh, p.accent, func() { a.connectDevice(d.ID) })
+			return
+		}
 		textButton(c, p, locales.ActionConnect(), iconLink, p.accent, func() { a.connectDevice(d.ID) })
 	}
 }

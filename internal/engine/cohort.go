@@ -760,10 +760,19 @@ func (e *Engine) connectResolved(key string) {
 	}
 	if (action == connectAdd || action == connectReplace) && e.plan.containsAnyMember(t) {
 		// A row that resolves to a receiver already in the cohort (for
-		// example a pair member seen under its own key) is a no-op click.
-		e.logf("cohort: %s is already in the session", t.Device.Name)
-		e.publish()
-		return
+		// example a pair member seen under its own key) is a no-op click. The
+		// exception is a stereo group whose members are exactly the live
+		// targets' members: the user is switching from the row that covered
+		// those speakers (a combo the official pair superseded) to this one,
+		// so the plan swaps the covered targets for it in one rebuild.
+		if swapped, ok := e.plan.supersede(t); ok && action == connectAdd {
+			e.logf("cohort: %s replaces the targets covering its members", t.Device.Name)
+			keys = swapped
+		} else {
+			e.logf("cohort: %s is already in the session", t.Device.Name)
+			e.publish()
+			return
+		}
 	}
 	if err := e.validateTarget(t); err != nil {
 		if errors.Is(err, errAwaitInput) {

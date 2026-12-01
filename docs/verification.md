@@ -1935,3 +1935,43 @@ serves `update-windows-amd64.json` and `update-darwin-arm64.json` at 0.6.8
 with signatures, and the installer and the dmg download URLs answer. Not
 run: a live update from 0.6.7 to 0.6.8, which needs the installed previous
 build and stays in `Currently pending`.
+
+## 2026-12-01 — a superseded combo yields to the official pair
+
+Report: a launch auto-connected a software combo whose two members the user
+had paired officially in the Home app. The settings page read 不可用 while the
+flyout and the sidebar showed the same combo playing. Cause: the launch
+auto-connect runs before the first discovery pass, so the combo read as valid
+against an empty advertisement set and opened from its cached member
+endpoints; the first answer then marked it invalid, and `Visible` keeps an
+active invalid row by design. A remembered official pair had the same gap: a
+pair dissolved while the app was closed could launch from cache.
+
+Changed: a relationship target (a software combo or a remembered official
+pair) waits for this session's first discovery answer about its members before
+it launches from cache. A combo superseded by exactly one official pair hands
+the launch to that pair, so the same speakers still start; one that discovery
+never answers for drops at the deadline instead of launching on the registry's
+word. A standalone row that is a remembered member of a pair (the state after
+unlinking a combo, whose flag returns to both members) takes the same gate and
+hands its launch to the pair instead of connecting one half. The settings row
+names the pair (`「<pair>」已成为官方立体声对`) and reads 仍在播放 while the
+superseded combo is still live; the flyout's pair row offers 切换, which the
+engine honors by rebuilding the cohort on the pair instead of a silent no-op.
+Pinned by
+`TestComboAutoConnectWaitsForTheDiscoveryAnswer`,
+`TestComboAutoConnectHandsTheLaunchToTheOfficialPair`,
+`TestComboAutoConnectDropsWhenNothingAnswers`,
+`TestAutoConnectHandsAPairedMemberToItsOfficialPair`,
+`TestAutoConnectLaunchesAPairedMemberOnceItAdvertisesStandalone`,
+`TestConnectSwitchesTheSupersededComboForTheOfficialPair`,
+`TestLaunchAutoConnectWaitsForTheSurveyOnARememberedPair`,
+`TestMergeNamesNoSuccessorWhenTheMembersJoinDifferentPairs`, and
+`TestInvalidComboRowIsMarked`. Live, 2026-12-01: two working-tree launches
+(the first at 21:33:53, the final build at 21:40:51) each logged `auto-connect:
+HomePod L + HomePod R hands the launch to the official pair HomePods` about
+1.5–1.8 s after start and reached streaming about a second later with both
+members; the software combo never opened. The wait for the first discovery
+answer is the predicted cost. Evidence in `%APPDATA%\saundo\saundo.log`. Not
+run: the mid-session switch and the 切换 row label on real hardware, which need
+a pair created in the Home app while a combo session is live.

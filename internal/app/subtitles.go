@@ -83,6 +83,11 @@ func (a *App) receiverOnlineChip(c *ui.Context, p palette, v receivers.View) {
 func receiverDetail(v receivers.View, showModel bool) string {
 	if v.Entry.IsCombo() {
 		if v.Invalid {
+			// Name the pair that took the members: "a member now belongs to a
+			// stereo pair" tells the user nothing to look at or act on.
+			if v.SuccessorName != "" {
+				return locales.ComboInvalidReasonFor(v.SuccessorName)
+			}
 			return locales.ComboInvalidReason()
 		}
 		return comboDetail(v.Name, v.Device.Members)

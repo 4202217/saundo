@@ -24,6 +24,11 @@ type View struct {
 	// Invalid marks a combo whose member now belongs to an official stereo
 	// pair; the row is visible but cannot be connected or auto-connected.
 	Invalid bool
+	// SuccessorKey and SuccessorName name the official pair that took the
+	// combo's members, when one pair covers them all. Empty when no single
+	// pair does.
+	SuccessorKey  string
+	SuccessorName string
 	// Seen reports a live advertisement this session; a manual row is Online
 	// (attemptable) without it, so only Seen may draw an online dot.
 	Seen        bool
@@ -40,23 +45,25 @@ type View struct {
 func (t Target) View(hasPassword bool) View {
 	e := t.Entry
 	v := View{
-		Key:         e.Key,
-		Name:        e.DisplayName(),
-		Kind:        e.Kind,
-		Type:        e.Type,
-		Model:       t.Device.Model,
-		Online:      t.Device.Online,
-		Hidden:      e.Hidden,
-		Local:       t.Device.Local,
-		AutoConnect: e.AutoConnect,
-		DelayMS:     e.DelayMS,
-		Channel:     ParseChannel(e.Channel),
-		Stereo:      t.Device.IsStereoGroup() || e.IsGroup(),
-		Invalid:     t.Invalid,
-		Seen:        t.Seen,
-		PasswordSet: hasPassword,
-		Device:      t.Device,
-		Entry:       e,
+		Key:           e.Key,
+		Name:          e.DisplayName(),
+		Kind:          e.Kind,
+		Type:          e.Type,
+		Model:         t.Device.Model,
+		Online:        t.Device.Online,
+		Hidden:        e.Hidden,
+		Local:         t.Device.Local,
+		AutoConnect:   e.AutoConnect,
+		DelayMS:       e.DelayMS,
+		Channel:       ParseChannel(e.Channel),
+		Stereo:        t.Device.IsStereoGroup() || e.IsGroup(),
+		Invalid:       t.Invalid,
+		SuccessorKey:  t.SuccessorKey,
+		SuccessorName: t.SuccessorName,
+		Seen:          t.Seen,
+		PasswordSet:   hasPassword,
+		Device:        t.Device,
+		Entry:         e,
 	}
 	if e.IsManual() {
 		v.Address = e.Host + ":" + PortText(e.Port)

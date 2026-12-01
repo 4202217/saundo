@@ -34,6 +34,13 @@ func (e *Engine) autoPendingDue(now time.Time) bool {
 // up to autoPendingWait, then drops with a line and the rest launch. A user
 // connect or disconnect ends the launch phase, and a failure falls through
 // to the ordinary reconnect policy.
+//
+// A target whose validity depends on a relationship — a software combo, or a
+// remembered official pair — waits for this session's discovery to speak about
+// its members before it launches from cache. The registry cannot answer: a
+// relationship can be made or dissolved while the app is closed. Silence is
+// unknown, not consent, so a relationship row that nothing vouches for drops
+// at the deadline instead of launching on a guess.
 func (e *Engine) maybeAutoConnect() bool {
 	if e.autoTried {
 		return false
@@ -49,8 +56,8 @@ func (e *Engine) maybeAutoConnect() bool {
 		e.autoPendingAt = time.Time{}
 		return false
 	}
-	keys, views, pending := e.autoConnectSet(flagged)
-	if len(pending) > 0 {
+	keys, views, pending, held := e.autoConnectSet(flagged)
+	if len(pending) > 0 || len(held) > 0 {
 		if e.autoPendingAt.IsZero() {
 			e.autoPendingAt = e.now()
 			return false
@@ -58,10 +65,13 @@ func (e *Engine) maybeAutoConnect() bool {
 		if e.now().Before(e.autoPendingAt.Add(autoPendingWait)) {
 			return false
 		}
-		// The wait is up: the silent rows drop and the rest launch. The flag
-		// stays on the dropped row, so the next app start tries it again.
+		// The wait is up: the unanswering rows drop and the rest launch. The
+		// flag stays on the dropped row, so the next app start tries it again.
 		for _, key := range pending {
 			e.logf("auto-connect: dropping %s; no address after %s", key, autoPendingWait)
+		}
+		for _, key := range held {
+			e.logf("auto-connect: dropping %s; the stereo state stayed unknown after %s", key, autoPendingWait)
 		}
 	}
 	e.autoTried = true
@@ -79,17 +89,33 @@ func (e *Engine) maybeAutoConnect() bool {
 // longer resolves or is structurally unusable (a stale unpaired group, the
 // local receiver) drops with a line; a row that merely has no endpoint yet
 // joins pending, so the caller waits for discovery rather than launching a
-// partial set — and can drop exactly those rows once its wait runs out.
-func (e *Engine) autoConnectSet(flagged []string) (keys []string, views map[string]receivers.Target, pending []string) {
+// partial set — and can drop exactly those rows once its wait runs out. A
+// relationship row that discovery has not vouched for joins held, the same
+// wait with a fail-closed ending.
+func (e *Engine) autoConnectSet(flagged []string) (keys []string, views map[string]receivers.Target, pending, held []string) {
 	views = make(map[string]receivers.Target, len(flagged))
 	keys = make([]string, 0, len(flagged))
+	have := make(map[string]bool, len(flagged)+1)
+	add := func(key string, t receivers.Target) {
+		if have[key] {
+			return
+		}
+		have[key] = true
+		keys = append(keys, key)
+		views[key] = t
+	}
 	for _, key := range flagged {
+		if have[key] {
+			continue
+		}
 		t, found := e.target(key)
 		if !found {
 			e.logf("auto-connect: dropping %s; it is no longer remembered", key)
 			continue
 		}
-		if t.Invalid {
+		if t.Invalid && !t.Entry.IsCombo() {
+			// The combo branch below owns the handover to the official pair;
+			// this is the fail-closed catch for anything else marked invalid.
 			e.logf("auto-connect: %s is invalid; a member belongs to an official stereo pair", t.Entry.DisplayName())
 			continue
 		}
@@ -100,11 +126,28 @@ func (e *Engine) autoConnectSet(flagged []string) (keys []string, views map[stri
 			continue
 		}
 		if t.Entry.IsCombo() {
+			// A combo is a relationship, not an identity: the registry cannot
+			// say whether its members still play alone, and a relationship can
+			// change while the app is closed. The launch waits for discovery.
+			if t.Invalid {
+				if successor, ok := e.comboSuccessor(t); ok {
+					e.logf("auto-connect: %s hands the launch to the official pair %s",
+						t.Entry.DisplayName(), successor.Device.Name)
+					add(successor.Entry.Key, successor)
+				} else {
+					e.logf("auto-connect: %s is invalid; a member belongs to an official stereo pair", t.Entry.DisplayName())
+				}
+				continue
+			}
+			if !e.comboRelationshipKnown(t) {
+				held = append(held, key)
+				continue
+			}
 			// A combo launches from its members' own rows: an online member
 			// takes its live view, an offline one reads its cached endpoint,
 			// and a member with no address yet holds the launch for discovery.
 			members := make([]device.Device, 0, len(t.Entry.Members))
-			broken, held := false, false
+			broken, addressless := false, false
 			for _, m := range t.Entry.Members {
 				mt, mfound := e.target(m.ID)
 				if !mfound {
@@ -116,13 +159,13 @@ func (e *Engine) autoConnectSet(flagged []string) (keys []string, views map[stri
 				if !md.Online {
 					cached, ok := receivers.CachedDevice(mt.Entry, e.hasPassword(mt.Entry.Key))
 					if !ok {
-						held = true
+						addressless = true
 						break
 					}
 					md = cached
 				}
 				if md.Host == "" || md.Port == 0 {
-					held = true
+					addressless = true
 					break
 				}
 				members = append(members, md)
@@ -130,19 +173,50 @@ func (e *Engine) autoConnectSet(flagged []string) (keys []string, views map[stri
 			if broken {
 				continue
 			}
-			if held {
+			if addressless {
 				pending = append(pending, key)
 				continue
 			}
 			t.Device = receivers.ComboDevice(t.Entry, members)
-			keys = append(keys, key)
-			views[key] = t
+			add(key, t)
 			continue
 		}
 		d := t.Device
-		if t.Entry.IsGroup() && !d.Online && e.pairIsStandalone(t.Entry) {
-			e.logf("auto-connect: %s is a stale stereo pair; skipping", t.Entry.DisplayName())
+		if t.Entry.IsGroup() && !t.Seen {
+			// A remembered pair is a relationship too. The members advertising
+			// standalone prove it was dissolved; silence is unknown, and a
+			// stale pair must not launch on a guess.
+			if e.pairIsStandalone(t.Entry) {
+				e.logf("auto-connect: %s is a stale stereo pair; skipping", t.Entry.DisplayName())
+				continue
+			}
+			held = append(held, key)
 			continue
+		}
+		if !t.Entry.IsGroup() && !t.Entry.IsCombo() {
+			// A standalone row can be absorbed by an official pair: either the
+			// user paired it, or it was one half of a combo whose flag came
+			// back on unlink. The pair wins, exactly as it does for a combo.
+			if pair, ok := e.seenPairFor(t.Entry.Key); ok {
+				if e.pairLaunchable(pair) {
+					e.logf("auto-connect: %s hands the launch to the official pair %s",
+						t.Entry.DisplayName(), pair.Device.Name)
+					add(pair.Entry.Key, pair)
+				} else {
+					e.logf("auto-connect: %s belongs to the official pair %s; skipping",
+						t.Entry.DisplayName(), pair.Entry.DisplayName())
+				}
+				continue
+			}
+			if !t.Seen {
+				if _, ok := e.rememberedPairFor(t.Entry.Key); ok {
+					// Memory says this receiver belongs to a pair. Wait for the
+					// network to confirm the pair still exists or that it was
+					// dissolved, instead of launching one half on a guess.
+					held = append(held, key)
+					continue
+				}
+			}
 		}
 		if d.Local {
 			e.logf("auto-connect: %s is the local receiver; skipping", d.Name)
@@ -166,10 +240,87 @@ func (e *Engine) autoConnectSet(flagged []string) (keys []string, views map[stri
 			pending = append(pending, key)
 			continue
 		}
-		keys = append(keys, key)
-		views[key] = t
+		add(key, t)
 	}
-	return keys, views, pending
+	return keys, views, pending, held
+}
+
+// comboRelationshipKnown reports whether discovery has spoken about the
+// combo's members this session. A member seen on its own proves it no longer
+// plays in a pair; a member claimed by an official pair makes the target
+// Invalid before this runs. An all-manual combo needs no network answer
+// because no pair can claim a local key. Anything else is unknown.
+func (e *Engine) comboRelationshipKnown(t receivers.Target) bool {
+	known := true
+	for _, m := range t.Entry.Members {
+		mt, found := e.target(m.ID)
+		if !found {
+			continue
+		}
+		if mt.Entry.IsManual() {
+			continue
+		}
+		known = false
+		if mt.Seen {
+			return true
+		}
+	}
+	return known
+}
+
+// comboSuccessor resolves the official pair named by the merged row when it is
+// a launchable pair right now. An offline pair is not a successor: opening it
+// would fail the whole launch and take the rest of the set with it.
+func (e *Engine) comboSuccessor(t receivers.Target) (receivers.Target, bool) {
+	if t.SuccessorKey == "" {
+		return receivers.Target{}, false
+	}
+	st, ok := e.target(t.SuccessorKey)
+	if !ok || !e.pairLaunchable(st) {
+		return receivers.Target{}, false
+	}
+	return st, true
+}
+
+// pairLaunchable reports whether the target is an official pair the launch can
+// open now: a stereo group with both members online.
+func (e *Engine) pairLaunchable(t receivers.Target) bool {
+	d := t.Device
+	return d.IsStereoGroup() && d.Online && len(d.Members) == 2
+}
+
+// seenPairFor returns the official pair advertising id as a member right now,
+// if any. A speaker that joined a pair stops advertising standalone, so its
+// remembered row must not launch on its own.
+func (e *Engine) seenPairFor(id string) (receivers.Target, bool) {
+	for _, d := range e.discovered {
+		if !d.IsStereoGroup() {
+			continue
+		}
+		for _, m := range d.Members {
+			if m.ID == id {
+				return e.target(d.ID)
+			}
+		}
+	}
+	return receivers.Target{}, false
+}
+
+// rememberedPairFor returns the remembered official pair whose members include
+// id. Memory cannot prove the pair still exists, so a hit only extends the
+// wait for discovery rather than blocking the launch.
+func (e *Engine) rememberedPairFor(id string) (receivers.Entry, bool) {
+	for _, entry := range e.reg.Entries {
+		if !entry.IsGroup() {
+			continue
+		}
+		for _, m := range entry.Members {
+			if m.ID == id {
+				return entry, true
+			}
+		}
+	}
+	return receivers.Entry{}, false
 }
 
 // connectLaunch opens the auto-connect cohort. It mirrors the user-click
