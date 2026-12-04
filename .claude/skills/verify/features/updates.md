@@ -18,7 +18,7 @@ flag is in memory only.
   when the automatic-check preference is off (`update.go:124-126`). States:
   checking, up to date, available, downloading (with progress), ready,
   failed.
-- 更新 page in the settings window: channel (stable/beta), automatic check
+- Updates page in the settings window: channel (stable/beta), automatic check
   and download toggles, a check-now action, the primary action button
   (Install / Restart now / Retry by state), a Cancel link button, and the
   S1 card's What's New, Skip this version, and Remind me later links in the
@@ -42,10 +42,10 @@ flag is in memory only.
   Windows it swaps the files in place (the running exe is renamed aside, no
   installer process runs). On macOS it stages the new bundle and a helper
   swaps it after the app quits, so the Dock keeps one tile. A separate
-  立即重启 relaunches into the new version.
+  Restart now relaunches into the new version.
 - Update chip in the flyout **footer** (`flyout.go:387-399`) shares state
   with the settings page; clicking it opens the
-  更新 page. A waiting update also draws a dot on the 更新 sidebar item
+  Updates page. A waiting update also draws a dot on the Updates sidebar item
   (`settings_window.go:139-142`). The tray has no check action: its stateful
   row appears only while an update is available, downloading, or ready and
   unskipped — download, disabled progress, or restart-and-install
@@ -54,7 +54,7 @@ flag is in memory only.
 
 ## How to get to it (user POV)
 
-Settings → 更新 page. The footer chip in the flyout opens the same state.
+Settings → Updates page. The footer chip in the flyout opens the same state.
 
 ## Driving it
 
@@ -75,14 +75,14 @@ curl -sL -o /dev/null -w '%{http_code}' \
   https://github.com/4202217/saundo/releases/latest/download/update-darwin-arm64.json
 ```
 
-Open the 更新 page, click the check, and capture the state transition; the
+Open the Updates page, click the check, and capture the state transition; the
 page and the log agree on available/up-to-date/failed, and an install adds
 its own lines. The disabled path writes no log line (`update.go:130-137`
 returns before `finishCheck`).
 
 macOS: a published darwin manifest finds an update and installs it in place.
 The running app keeps its version until it quits; the helper then swaps the
-bundles and reopens the app when 立即重启 asked for it. A 404 for
+bundles and reopens the app when Restart now asked for it. A 404 for
 `update-darwin-arm64.json` means the release predates the mac feed or its mac
 build did not upload, not that the check is broken. The first live update
 measures whether TCC audio capture and Keychain access survive the new
@@ -103,7 +103,7 @@ below it, so the public feed still offers that release and the notes dialog
 lists it with the history since the build. Installing an update replaces
 the app with that release; rebuild to return to a development stamp. The
 interface never shows the raw describe suffix: a development stamp reads
-版本 X · 本地构建 on the About and update pages (`about.go:65-74`; pinned
+Version X · Local build on the About and update pages (`about.go:65-74`; pinned
 `app_test.go:520-521,540`).
 
 Headless coverage: the page shows the manifest version from the feed, the
@@ -131,8 +131,8 @@ docs/verification.md keeps them in Currently pending.
 - The update history is localized: switch the app language and confirm the
   dialog reads the Chinese changelog.
 - Install does not restart the app by itself. On Windows the swap happens in
-  place and the session continues until you click 立即重启. On macOS the swap
-  happens when the app quits, so 立即重启 quits and reopens it.
+  place and the session continues until you click Restart now. On macOS the swap
+  happens when the app quits, so Restart now quits and reopens it.
 - On macOS an ad-hoc update changes the app's cdhash, so the first launch
   after an update can ask again for system-audio capture and Keychain
   access. Developer ID signing and notarization remove this. The live check

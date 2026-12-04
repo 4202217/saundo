@@ -14,9 +14,9 @@ page's Gotchas; never weaken the journey to make it pass.
 | [Discovery and connect](discovery-and-connect.md) | Flyout device card | Live app + protocol tests |
 | [Session controls](session-controls.md) | Flyout playback card | Headless UI + live app |
 | [Tray and flyout](tray-and-flyout.md) | Tray icon, panel behavior | E2E UI + live app |
-| [Settings window](settings-window.md) | `设置 · 声渡`, nine pages | Headless UI + E2E UI |
-| [Ambient light](ambient-light.md) | Settings 氛围灯 page, flyout ambient card | Headless UI + live app |
-| [Updates](updates.md) | Settings 更新 page, notes dialog | Headless UI + live app |
+| [Settings window](settings-window.md) | `Settings · Saundo`, nine pages | Headless UI + E2E UI |
+| [Ambient light](ambient-light.md) | Settings Ambient light page, flyout ambient card | Headless UI + live app |
+| [Updates](updates.md) | Settings Updates page, notes dialog | Headless UI + live app |
 
 Cross-cutting states that touch several features: the idle suspension (the
 pacer stops 5 s after the last audible block and resumes on the first sound

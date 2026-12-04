@@ -15,7 +15,7 @@ GO ?= go
 GOFMT ?= gofmt
 EXE := $(if $(filter windows,$(shell $(GO) env GOOS)),.exe,)
 
-.PHONY: build build-fast e2e-build test race vet uivet i18n fmt arch size check platforms test-mac-update
+.PHONY: build build-fast e2e-build test race vet uivet i18n fmt arch size docs commits check platforms test-mac-update
 
 build:
 	GO="$(GO)" VERSION="$(VERSION)" bash ./scripts/build.sh
@@ -66,6 +66,17 @@ arch:
 size:
 	$(GO) run ./scripts/check-size
 
+# The documentation references: every relative link resolves, every cited
+# repository path exists, and every package-qualified citation names a symbol
+# that package still declares.
+docs:
+	$(GO) run ./scripts/check-docs
+
+# The commit record: the subject names a known area and the body carries a
+# `Checks:` line. Defaults to the tip commit; pass a range for a branch.
+commits:
+	$(GO) run ./scripts/check-commits $(if $(RANGE),$(RANGE),HEAD)
+
 fmt:
 	$(GOFMT) -w .
 
@@ -78,4 +89,4 @@ check:
 	@command -v "$(GOFMT)" >/dev/null 2>&1 || { echo "gofmt not found; set GOFMT=... or put Go on PATH"; exit 1; }
 	@unformatted="$$($(GOFMT) -l .)"; \
 	if [ -n "$$unformatted" ]; then echo "unformatted files:"; echo "$$unformatted"; exit 1; fi; \
-	$(GO) tool mygo i18n check cmd/saundo && $(GO) vet ./... && $(GO) vet -tags updateharness ./cmd/saundo && $(GO) vet -tags e2e ./cmd/saundo && $(GO) tool mygo vet . && $(GO) run ./scripts/check-arch && $(GO) run ./scripts/check-size && $(GO) test ./... && $(GO) run ./scripts/verify-map && GO="$(GO)" $(GO) run ./scripts/check-platforms
+	$(GO) tool mygo i18n check cmd/saundo && $(GO) vet ./... && $(GO) vet -tags updateharness ./cmd/saundo && $(GO) vet -tags e2e ./cmd/saundo && $(GO) tool mygo vet . && $(GO) run ./scripts/check-arch && $(GO) run ./scripts/check-size && $(GO) run ./scripts/check-docs && $(GO) test ./... && $(GO) run ./scripts/verify-map && GO="$(GO)" $(GO) run ./scripts/check-platforms

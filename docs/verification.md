@@ -1,4 +1,4 @@
-<!-- reviewed-through: 2026-11-28 -->
+<!-- reviewed-through: 2026-12-04 -->
 
 # Verification
 
@@ -46,7 +46,7 @@ live state:
   on a clean link after one closed session. The 2026-11-25 change has
   headless coverage only.
 - Local output mute: the connection page showed the switch on with
-  本机已静音；断开或退出时恢复 during the 2026-11-11 live pass, and the
+  Local speakers are muted; they will be restored on disconnect during the 2026-11-11 live pass, and the
   engine session path passed (`TestLiveMuteLocal`); toggling the switch
   itself has only headless coverage.
 - Local output mute across a live latency switch: a 2026-11-13 live HomePods
@@ -102,7 +102,7 @@ live state:
   not extra session work.
 - Auto-connect after a member returns (2026-11-18, deferred by the user;
   premise updated 2026-11-21). A receiver that is powered off and comes back
-  mid-session is not connected again: 启动时自动连接 is a launch-time
+  mid-session is not connected again: Connect at launch is a launch-time
   multi-select choice — the launch connects every flagged receiver —
   evaluated when the app starts, and nothing watches a member reappearing
   while another target streams. The user asked to leave it for now. The
@@ -158,18 +158,18 @@ live state:
   time. `TestNowPlayingHeadShowsAppIconWhenAvailable` covers the card.
 - Now Playing against live hardware: HomePod audio with the card shown, the
   meter compared against a real receiver, a live transport press, and a
-  driven 正在播放 settings page. The DMAP push is unconditional, and the
+  driven Now Playing settings page. The DMAP push is unconditional, and the
   Mac receiver displayed the pushed cover on 2026-11-07.
 - Audible output and the 50 ms cushion under real WASAPI scheduling jitter;
   a measured left/right offset on a physical pair.
 - The ambient light's idle standby's long tail: a two hour idle soak, the
-  30 minute default on a live pair, and a live capture of the flyout's 待机
+  30 minute default on a live pair, and a live capture of the flyout's Standby
   chip. The 1 minute and 5 minute dark states, the state 2 to state 1 round
   trip, and the stereo pair were verified on 2026-11-10 (see the HomePod
   idle standby entry in Graduated); the phase, command sequence, and
   settings are pinned by `internal/engine/standby_test.go`.
 - Device churn while the adaptive-height flyout is open, and its upward growth.
-- The tray menu's 设置… entry, and a settings-window redraw driven by an
+- The tray menu's Settings… entry, and a settings-window redraw driven by an
   engine snapshot change.
 - Latency modes: listening at standard and stable; the restart gap when a
   preset restarts a session; the 3 s streaming hold on a slow reconnect.
@@ -177,7 +177,7 @@ live state:
   values were heard on a HomePod mini pair (2026-11-10).
 - Tray animation: toggling the setting while connecting or streaming, and
   changing Windows animation effects (Reduce Motion) while running.
-- The settings 更新 page and notes dialog: the downloading, ready, failed,
+- The settings Updates page and notes dialog: the downloading, ready, failed,
   and history states, and install from the page. The available state was
   seen live on 2026-11-08.
 - A live update from the previous release, and a clean Windows install of
@@ -298,7 +298,7 @@ profile is Private, and that a VPN is not capturing the multicast route.
 
 ### 2. HomePod or Mac, transient pairing
 
-1. Select the device and click 连接.
+1. Select the device and click `Connect`.
 2. The log shows pair-setup M1 through M4, then `control channel now
    encrypted`, `session SETUP`, `event channel open`, `RECORD`, stream SETUP,
    and `streaming`.
@@ -330,8 +330,8 @@ Event-channel keys are derived from the same secret.
 
 ### 3. Apple TV, on-screen PIN
 
-1. Select the Apple TV and click 连接.
-2. The TV displays a four-digit code and the app opens the 配对码 dialog.
+1. Select the Apple TV and click `Connect`.
+2. The TV displays a four-digit code and the app opens the Pairing code dialog.
 3. Enter the code. The log shows M5 and M6, `credentials stored`, then
    pair-verify and streaming.
 4. Disconnect and reconnect. The second connection must skip the PIN dialog
@@ -344,7 +344,7 @@ DPAPI. They are keyed by the receiver's `deviceid`.
 
 1. The TV advertises `AppleTV3,2` over `_raop` and `_airplay`, `et=0,3,5`,
    and a working `/fp-setup`. Its escaped mDNS name is decoded to UTF-8 (a
-   Redmi shows `REDMI 显示器 …`). Discovery marks it `FairPlay · 暂不支持`.
+   Redmi shows `REDMI Monitor …`). Discovery marks it `FairPlay · Not supported`.
 2. An iPhone Music app AirPlay to the TV produces sound, but a third-party
    sender does not: AP1 `SETUP` returns 400, the AP2 session `SETUP` returns
    500, and the stream-only AP2 `SETUP` accepts but no tested audio format
@@ -360,7 +360,7 @@ DPAPI. They are keyed by the receiver's `deviceid`.
 
 ### 5. Capture endpoints
 
-1. Leave 采集设备 at 跟随系统默认 and switch the Windows output device. The app
+1. Leave `Capture device` at Follow system default and switch the Windows output device. The app
    reopens the loopback stream on the new default and the status line updates.
 2. Pick a specific endpoint. The app keeps it when the default changes.
 3. The drop counter increases only when the network stalls; a healthy session
@@ -368,7 +368,7 @@ DPAPI. They are keyed by the receiver's `deviceid`.
 
 ### 6. Disconnect and reconnect
 
-1. Click 断开. The receiver stops and receives TEARDOWN.
+1. Click `Disconnect`. The receiver stops and receives TEARDOWN.
 2. Reconnect to the same device. It streams again.
 3. Click outside the panel or press the tray icon again. The panel hides and
    the app stays in the tray. The tray icon toggles the panel; right-click
@@ -376,10 +376,10 @@ DPAPI. They are keyed by the receiver's `deviceid`.
 
 ### 7. Settings
 
-- 发送端名称 changes the name the receiver shows on its next connection. A new profile defaults to the app language's brand, `Saundo` in English and `声渡` in Chinese; a stored name is kept.
-- 严格验证接收器 makes a bad server proof or signature abort the session.
-- 启动时自动连接上次设备 reconnects the last device when discovery finds it.
-- 更新通道 keeps the chosen 稳定版 or 测试版 across a restart.
+- Sender name changes the name the receiver shows on its next connection. A new profile defaults to the active catalog's `appName` (`Saundo` in English); a stored name is kept.
+- Strict receiver verification makes a bad server proof or signature abort the session.
+- A receiver flagged `Connect at launch` connects when discovery finds it.
+- Updates channel keeps the chosen Stable or Beta across a restart.
 - Settings are stored in `%APPDATA%\saundo\settings.json`.
 
 ## PTP and Windows Firewall
@@ -405,7 +405,7 @@ surviving conclusion, and the pin.
   protocol.md and devices.md. The PTP follower held roughly 1 ms offset
   (boot-relative clock; only the offset matters). A muted 35-second session
   and a 440 Hz tone streamed clean, and the user confirmed hearing the tone.
-  The real-window run (autoConnect to streaming, 断开/连接, volume 200s, tray
+  The real-window run (autoConnect to streaming, Disconnect/Connect, volume 200s, tray
   restore from the hidden-icons overflow) was re-proven in the tray flyout
   section above.
 - 2026-10-31, second batch — each claim pinned by its test: auto-reconnect
@@ -476,7 +476,7 @@ surviving conclusion, and the pin.
   `TestNowPlayingRidesAsDMAP`, `TestMatchInstalledApp`,
   `TestAppNameResolvesUnpackagedExecutable`,
   `TestNowPlayingHeadShowsAppIconWhenAvailable`; the tray icon rule is in
-  ui.md, and the 推送正在播放 switch is gone because the push became
+  ui.md, and the `Push Now Playing` switch is gone because the push became
   unconditional on 2026-11-07.
 - 2026-11-01, Mac password and FairPlay: Mac HAP password pairing and
   pair-verify, and the FairPlay fail-fast, are verified. Pins: devices.md,
@@ -529,8 +529,8 @@ surviving conclusion, and the pin.
   implementation.md, `TestUnicastFallbackDiscoversStereoPair`,
   `TestUnicastSkipsInstanceWithoutAddress`, `TestUnicastRunsEveryFifthCycle`,
   the candidate/prune tests, and the live `TestLiveUnicastQuery`.
-- 2026-11-07, ambient light playback-state off: Manual 关灯 is
-  `updateMRPlaybackState: 2`, 开灯 is `1`, RTP stays up, and a media pause
+- 2026-11-07, ambient light playback-state off: Manual light-off is
+  `updateMRPlaybackState: 2`, the light-on action is `1`, RTP stays up, and a media pause
   keeps the light. Pins: devices.md, protocol.md §10, docs/standby.md,
   `TestLivePlaybackState`, `TestSetPlaybackStateSendsCommand`.
 - 2026-11-08, ambient template carriers: The six templates are three
@@ -554,15 +554,15 @@ surviving conclusion, and the pin.
   protocol.md §4, `TestStreamSetupReportsReceiverLatency`,
   `TestStreamSetupWithoutReceiverLatency`,
   `TestReceiverLatencyUpdatesSnapshot`.
-- 2026-11-09, connection health card: The 连接 page leads with the current
+- 2026-11-09, connection health card: The Connection page leads with the current
   receiver's glyph, name, model, and state chip, adds three read-only stats
   while streaming, and shows only identity and state when disconnected; an
-  absent receiver value reads `—` / 接收器未上报. Pins: ui.md,
+  absent receiver value reads `—` / `receiver did not report`. Pins: ui.md,
   `TestSettingsPagesRender`,
   `TestConnectionHealthCardUnknownAndDisconnected`.
 - 2026-11-09, connection card copy review (three passes): The card names the
-  two latency stages separately (延迟模式 / 接收器处理), uses 稳定性 and
-  本次会话, never sums them, and keeps session drops across capture resets;
+  two latency stages separately (Latency mode / `receiver processing`), uses Stability and
+  `this session`, never sums them, and keeps session drops across capture resets;
   labels are exact and ellipsized. Pins: ui.md, ui-copy.md,
   `TestConnectionHealthCardLabelsAreExact`,
   `TestConnectionHealthCardStability`,
@@ -612,7 +612,7 @@ surviving conclusion, and the pin.
   the longest clean one. Pins: devices.md §HomePod, protocol.md §6,
   implementation.md, and the sender/engine tests.
 - 2026-11-10, the local receiver is not a target: The host's own AirPlay
-  receiver is marked `Local`, hidden with a 本机 chip, never auto-connected,
+  receiver is marked `Local`, hidden with a Local chip, never auto-connected,
   and refused by the engine and the socket check. Pins: devices.md, ui.md,
   `TestQueryMarksTheLocalReceiver`, `TestMergeHidesTheLocalReceiver`,
   `TestReceiverPageLocalRowIsDisabled`, `TestConnectRefusesTheLocalReceiver`,
@@ -668,7 +668,7 @@ one took it from 1627.
   capable member. Live: the 5,1 pair displayed the lagoon and dawn lights
   once Sound Glow was enabled; the `/artwork/command` channel that worked
   then was superseded by `SET_PARAMETER` on 2026-11-06. Pins: the
-  `internal/lamp`, `internal/device`, `internal/engine`, and app lamp
+  `internal/lamp`, `internal/airplay/device`, `internal/engine`, and app lamp
   tests; keystone `TestPresetsMatchCatalog` and `TestTopDisplayCapable`.
 - 2026-11-07, release 0.5.0 defaults: local-output mute and ambient light
   default on; the receiver track-info push is unconditional and has no
@@ -772,7 +772,7 @@ one took it from 1627.
   in architecture.md, the engine mute and level workers in
   architecture.md and implementation.md, and the whole-second
   LatencyText rule in ui-copy.md; the 250-image UI review fixed one P1
-  (设备 misnamed a receiver in the three new engine errors, `cf8882d`,
+  (the word `device` misnamed a receiver in the three new engine errors, `cf8882d`,
   and the banned-terms gate now carries five past strings) and one P2;
   the live pass evidence is `.audit/release-0.6.2/live/`; draft run
   43060976433 verified and the release published, both manifests
@@ -812,8 +812,8 @@ one took it from 1627.
   the bundle families into one mixdown tap and skips apps that are not
   running, `pid:<n>` covers a process without a bundle, and a saved
   `captureProcessPid` migrates to the bundle ID once the app list
-  loads. The status row reads "N 个应用", "N/M 个应用" with a warning
-  dot, or 等待所选应用; a real capture failure stays red with its detail
+  loads. The status row reads `{n} apps`, `{active}/{selected} apps` with a warning
+  dot, or Waiting for the selected apps; a real capture failure stays red with its detail
   in the tooltip. Pins: `TestAppsTapIDs`,
   `TestCaptureAppsCommandPersistsAndStartsTheSelection`,
   `TestAppCapturePickerChoosesMultipleApps`,
@@ -859,12 +859,12 @@ one took it from 1627.
   in-session receiver keeps its family glyph in the palette accent
   (#4f46e5 light, #a5b4fc dark). A bullet, a check mark, and a
   connection-glyph swap were each tried and reverted for the connected
-  mark; color means connected, not chosen. There is no 断开连接 row (the
+  mark; color means connected, not chosen. There is no Disconnect row (the
   flyout's active row offers it); the mute row draws bell/bellOff and
-  toggles `MuteLocalOnConnect`; the lamp row reads 关闭氛围灯 or
-  开启氛围灯 with lamp/lampOff glyphs bound to `Snapshot.LampOff`; a
-  连接上次接收器 fallback, disabled without a remembered receiver,
-  precedes 显示托盘面板, 设置…, 检查更新…, and 退出声渡; pause has no row
+  toggles `MuteLocalOnConnect`; the lamp row reads Turn off ambient light or
+  Turn on ambient light with lamp/lampOff glyphs bound to `Snapshot.LampOff`; a
+  `Reconnect the last receiver` fallback, disabled without a remembered receiver,
+  precedes Show tray panel, Settings…, Check for updates, and Quit Saundo; pause has no row
   because the engine has no public pause command. Offline rows stay
   clickable through the remembered endpoint. The cached menu rebuilds
   when `trayMenuModel.key()` changes: locale, session phase, target,
@@ -882,8 +882,8 @@ one took it from 1627.
   `TestTrayMenuFallbackForHiddenTarget`.
 - 2026-11-13, ambient-light copy names its object: the shared
   `lampTurnOff`/`lampTurnOn` keys feed the tray row and the flyout power
-  button's accessible label (关闭氛围灯 / 开启氛围灯, Turn off / Turn on
-  ambient light); the 已关灯 chip and 自动关闭氛围灯 setting keep their
+  button's accessible label (Turn off ambient light / Turn on ambient light, Turn off / Turn on
+  ambient light); the Off chip and Turn off automatically setting keep their
   own copy. Pins: `TestTrayMenuLampRow` and the catalog gates. Superseded
   2026-11-16: the tray lamp row is the ambient submenu; pins moved to
   `TestTrayMenuLampSubmenu` and `TestTrayMenuLampOffDisablesChoices`.
@@ -961,7 +961,7 @@ one took it from 1627.
   `TestFlyoutPairChannelButtonIsFixed`, `TestComboPickRowsExcludeTheOtherSide`,
   `TestStereoIconFollowsMembers`; live acceptance stays in `Currently
   pending`). An official stereo pair invalidates a manual combo over the
-  same members: the combo reads 不可用, connect refuses with
+  same members: the combo reads Unavailable, connect refuses with
   `ErrComboStale`, auto-connect skips it, and `Visible` drops it unless
   it is the live target (pins:
   `TestMergeInvalidatesAComboWhoseMemberJoinedAnOfficialPair`,
@@ -989,9 +989,9 @@ one took it from 1627.
   0.6.2→0.6.3 update stays owed in `Currently pending`. The 2026-11-14
   tray row-toggle decision (`TestTrayRowActionTogglesTheSession`) was
   superseded 2026-11-16 by the quick-actions menu: flat rows connect or
-  switch, the session action row carries 取消连接/断开连接/重试连接, the
-  media group, the ambient submenu with previews and the 上次/✔ rules, the
-  stateful update row, 更多接收器…, and the 重新搜索 empty state; the live
+  switch, the session action row carries Cancel connection/Disconnect/Retry connection, the
+  media group, the ambient submenu with previews and the Last used/✔ rules, the
+  stateful update row, More receivers…, and the Search again empty state; the live
   right-click on both platforms stays under `Currently pending`. Pins:
   `TestTrayMenuShape`, `TestTrayMenuSessionRow`,
   `TestTrayMenuMediaRowsFollowSession`, `TestTrayMenuLampSubmenu`,
@@ -1061,8 +1061,8 @@ one took it from 1627.
   only), and the channel button cycling stereo → left → right with the
   faded-side icon — and the playback card is not drawn without media or the
   latency row. The mixer exists only while a target streams; the trailing
-  action column is one fixed 92 DIP; 断开连接 sends `DisconnectTarget` and
-  rebuilds with the rest holding the mute; the head's 全部断开 keeps a
+  action column is one fixed 92 DIP; Disconnect sends `DisconnectTarget` and
+  rebuilds with the rest holding the mute; the head's Disconnect all keeps a
   reserved 26-DIP slot so the panel never resizes (base 438). The engine
   owns the join: `sessionPlan.joinKey` and `TargetControl.State` publish
   member/joining/reopening/failed per active key, one verb per state, a
@@ -1075,7 +1075,7 @@ one took it from 1627.
   shares one geometry, +52 DIP while shown. A refused password prompts
   instead of burning the ladder, and the live pass confirmed it twice
   (2026-11-18 21:57/21:58). The connection page states the session
-  (已连接设备 with notable counters, 本次连接 health grid) and the
+  (Connected devices with notable counters, This connection health grid) and the
   stability verdict reads the trailing 60 seconds
   (`internal/engine/stability.go`). Pins:
   `TestChannelIconFadesTheOtherSide`, `TestFlyoutVolumeButtonNamesItsAction`,
@@ -1100,11 +1100,11 @@ one took it from 1627.
   suspended for more than a moment leaves the renderer unrecovered —
   measured on `AudioAccessory5,1` 27.3 with a software combo of two
   standalone HomePods: a 275 ms pause resumed clean, pauses of 3.5 s
-  through 2 h resumed with persistent static until a reconnect, with 丢样 0
+  through 2 h resumed with persistent static until a reconnect, with the drop count 0
   and 0.0% retransmit. The policy that followed was a stream that never
   suspended: a fully starved packet carried the compact ALAC silence frame
   (protocol.md §6), the idle phase and the standby clock read
-  `silence.LastLoud`, and the 欠载 counter committed a short fill only when
+  `silence.LastLoud`, and the underrun counter committed a short fill only when
   the source returns inside the window. The 2026-11-25 suspension entry
   below supersedes that policy. Pins:
   `TestCompactSilenceDecodesToZeroFrames` and
@@ -1202,7 +1202,7 @@ and read the tray accent as one device; ambient-light never said combo
 members take the lamp sync and that a combo's missing group UUID skips the
 first-light retry; discovery-and-connect missed the combo dialogs, the
 multi-select launch and its 15 s drop deadline, and the socket-ownership
-routing; updates cited five moved ranges and omitted the 本地构建 label.
+routing; updates cited five moved ranges and omitted the Local build label.
 Live pass (evidence `/tmp/saundo-verify/20261121-171029`): the doctor on
 the running 0.6.4 instance found a live two-member HomePod L + R cohort
 streaming (RTSP GET/FEEDBACK 200s flowing), the log excerpt and 286-frame
@@ -1230,7 +1230,7 @@ documented `%APPDATA%\mygo\update-keys` path does not exist on this
 machine, so `docs/releasing.md` still names the wrong default for this
 setup. The maintainer announced a trial of the candidate on 2026-11-21
 (tray-exit of 0.6.4, then the candidate binary from the install path) and
-no defect came back; the release request of 2026-11-22 (正式发布) stands
+no defect came back; the release request of 2026-11-22 (the official release) stands
 as the maintainer's confirmation that the 0.6.5 build was tested on their
 own PC, and it authorizes publishing. The rebuilt candidate at tip
 fc03422 differs from the trialed one by one visual commit (9484271, the
@@ -1298,7 +1298,7 @@ User-visible, by 0.6.5 changelog line:
   registry schema 2, pair member not linkable, offline add refused,
   takeover as member loss, combo delay and volume inheritance),
   de1fd19 (create entry waits for two eligible receivers, refused saves
-  report on the page, notice resize, offline combo reads 离线, tray combo
+  report on the page, notice resize, offline combo reads Offline, tray combo
   glyph), 19b9add (chips and mixer marks sit level with the text).
 - Changed, the flyout's latency segments center their icon-and-label
   pairs: 9484271.
@@ -1359,7 +1359,7 @@ manifest and the changelog are unchanged.
 
 The maintainer reported connects slower than before. The log disagrees
 with a sender regression and agrees with a wedged receiver: from
-13:33:37, every connect to the 卧室 official pair waited 5.4–6.5 s for
+13:33:37, every connect to the bedroom official pair waited 5.4–6.5 s for
 HomePod L's (192.168.31.46) final stream SETUP reply — 13:33:38.706 →
 44.967, 13:36:33.888 → 39.969, 13:49:48.401 → 54.379, 15:08:32.030 →
 38.038, 15:37:33.129 → 39.225, 19:29:41.184 → 47.407, 19:30:08.497 →
@@ -1387,7 +1387,7 @@ session SETUP.
 
 A power cycle of HomePod L cleared it: 21:45:28.196 → 29.827 (1.63 s,
 L's stream SETUP 178 ms) and 21:49:26.930 → 28.669 (1.74 s, 219 ms), both
-the same 卧室 pair path with SETPEERS. Finding: an `AudioAccessory5,1`
+the same bedroom pair path with SETPEERS. Finding: an `AudioAccessory5,1`
 27.3 pair member can wedge its stream-SETUP handling after Home-app
 re-pairing, holding each connect to a fixed multi-second stall until the
 speaker power cycles; the sender treats it as receiver state and carries
@@ -1564,7 +1564,7 @@ flyout idle, streaming, empty, error, media-off, and the cover, template,
 and expanded lamp states; zh-CN and English, light and dark — and every
 render was inspected for clipping, overflow, and wrapped copy. The English
 idle row shows the long-name ellipsis on the template's sample
-`书房 AirPort Express` beside the authentication chip, which is the designed
+`study AirPort Express` beside the authentication chip, which is the designed
 truncation, not clipping.
 
 ## 2026-11-26 — the verification skill's 0.6.7 maintenance run
@@ -1728,7 +1728,7 @@ correction/gain: with the monitor HDMI endpoint's sporadic delivery gaps
 (2026-11-28 probe: one to four packets missing in a 5 s window) the
 correction grew past 200 ppm and the cushion sagged to the starvation line,
 padding single packets. The padding was inaudible, and the connection page's
-卡顿 verdict read it as stutter, so underruns and the audible static are
+`Stuttering` verdict read it as stutter, so underruns and the audible static are
 decoupled — judge the static by ear, not by the counter. Pins:
 `TestCushionLoopHoldsAReceiverRateSkew`,
 `TestCushionLoopFixesACaptureRateSkew`,
@@ -1786,12 +1786,12 @@ the 99 ms static is the receiver's ~30 ms jitter buffer, not the sender.
 
 ## 2026-11-28 — the 0.6.8 UI review and mockup refresh
 
-The range's only UI change is the settings sidebar order (641d247): 采集
-moves up next to 音频, and no catalog string changes (no
+The range's only UI change is the settings sidebar order (641d247): Capture
+moves up next to Audio, and no catalog string changes (no
 `cmd/saundo/locales` diff). The preview matrix rendered 290 files into
 `.audit/release-0.6.8/preview-matrix/` in zh-CN and English, light and dark.
 The changed surface was inspected in both languages and themes: the sidebar
-reads 通用, 连接, 接收器, 音频, 采集, 氛围灯, 正在播放, 更新, 关于
+reads General, Connection, Receivers, Audio, Capture, Ambient light, Now Playing, Updates, About
 (General, Connection, Receivers, Audio, Capture, Ambient light, Now Playing,
 Updates, About) with no clipping, overflow, or wrapped copy, and the pages
 themselves are unchanged. No P0, no terminology finding. The copy gates run
@@ -1847,10 +1847,10 @@ nominal dropping staged frames on a 44.1 kHz endpoint. The commit message's
 
 Outcome: **changed** — the sidebar-order drift and the missing clock
 diagnostic. The feature map still carried the retired sidebar order
-(氛围灯 before 采集) in two places in settings-window.md, and
+(Ambient light before Capture) in two places in settings-window.md, and
 session-controls.md did not mention the streaming `clock:` diagnostic lines
 that 44c30f5 added. Both now describe the shipped interface: the order
-通用/连接/接收器/音频/采集/氛围灯/正在播放/更新/关于, and one
+General/Connection/Receivers/Audio/Capture/Ambient light/Now Playing/Updates/About, and one
 streaming-clock-diagnostic entry (the 30 s `clock:` line per member, the
 `audio starved` detail, and what a rising underrun count with a sagging
 cushion means). `verify-map` passes: every test name, env gate, path,
@@ -1929,7 +1929,7 @@ entries on the first download (no truncation this time). Both manifests
 carry version 0.6.8, the English 0.6.8 notes including the slider line, and
 a signature with signed deltas for 0.6.5, 0.6.6, and 0.6.7. The bilingual
 notes were set from `scripts/release-notes.sh`, and the maintainer approved
-publishing ("发吧"). The release was published 2026-11-29 at
+publishing ("ship it"). The release was published 2026-11-29 at
 https://github.com/4202217/saundo/releases/tag/v0.6.8. The public feed
 serves `update-windows-amd64.json` and `update-darwin-arm64.json` at 0.6.8
 with signatures, and the installer and the dmg download URLs answer. Not
@@ -1939,7 +1939,7 @@ build and stays in `Currently pending`.
 ## 2026-12-01 — a superseded combo yields to the official pair
 
 Report: a launch auto-connected a software combo whose two members the user
-had paired officially in the Home app. The settings page read 不可用 while the
+had paired officially in the Home app. The settings page read Unavailable while the
 flyout and the sidebar showed the same combo playing. Cause: the launch
 auto-connect runs before the first discovery pass, so the combo read as valid
 against an empty advertisement set and opened from its cached member
@@ -1955,8 +1955,8 @@ never answers for drops at the deadline instead of launching on the registry's
 word. A standalone row that is a remembered member of a pair (the state after
 unlinking a combo, whose flag returns to both members) takes the same gate and
 hands its launch to the pair instead of connecting one half. The settings row
-names the pair (`「<pair>」已成为官方立体声对`) and reads 仍在播放 while the
-superseded combo is still live; the flyout's pair row offers 切换, which the
+names the pair (`<pair> is now an official stereo pair`) and reads Still playing while the
+superseded combo is still live; the flyout's pair row offers Switch, which the
 engine honors by rebuilding the cohort on the pair instead of a silent no-op.
 Pinned by
 `TestComboAutoConnectWaitsForTheDiscoveryAnswer`,
@@ -1973,5 +1973,5 @@ HomePod L + HomePod R hands the launch to the official pair HomePods` about
 1.5–1.8 s after start and reached streaming about a second later with both
 members; the software combo never opened. The wait for the first discovery
 answer is the predicted cost. Evidence in `%APPDATA%\saundo\saundo.log`. Not
-run: the mid-session switch and the 切换 row label on real hardware, which need
+run: the mid-session switch and the Switch row label on real hardware, which need
 a pair created in the Home app while a combo session is live.

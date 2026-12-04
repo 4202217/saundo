@@ -305,3 +305,32 @@ func TestTypeSwitchAssertionAllowed(t *testing.T) {
 		t.Fatalf("type switch = %v, want no violation", err)
 	}
 }
+
+func TestCgoImportBanned(t *testing.T) {
+	root := seed(t, map[string]string{
+		"internal/capture/capture_windows.go": "package capture\n\n// #include <windows.h>\nimport \"C\"\n\nfunc Start() {}\n",
+	})
+	err := run(root)
+	if err == nil || !strings.Contains(err.Error(), "imports C; the build is pure Go") {
+		t.Fatalf("cgo import = %v, want a cgo violation", err)
+	}
+}
+
+func TestHostImportInSansIOPackageBanned(t *testing.T) {
+	root := seed(t, map[string]string{
+		"internal/airplay/sender/sender.go": "package sender\nimport \"net\"\nfunc Dial() { _, _ = net.Dial(\"tcp\", \"192.0.2.1:7000\") }\n",
+	})
+	err := run(root)
+	if err == nil || !strings.Contains(err.Error(), "but it is sans-I/O") {
+		t.Fatalf("host import = %v, want a sans-I/O violation", err)
+	}
+}
+
+func TestHostImportOutsideSansIOAllowed(t *testing.T) {
+	root := seed(t, map[string]string{
+		"internal/engine/engine.go": "package engine\nimport \"net\"\nfunc Dial() { _, _ = net.Dial(\"tcp\", \"192.0.2.1:7000\") }\n",
+	})
+	if err := run(root); err != nil {
+		t.Fatalf("engine import = %v, want no violation", err)
+	}
+}

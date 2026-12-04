@@ -66,7 +66,7 @@ cp .claude/skills/ui-mockup/assets/flyout-template.html .audit/mockups/<topic>/f
 
 Edit only the marked blocks. In the settings template they are `NAV`, `PAGE`, `STATES`, `COPY`, the three view functions, and the notes. In the flyout template they are `COPY`, `DEVICES`, `STATES`, and the notes. Keep the tokens, shell, toolbar, and helpers. Render with headless Chrome, inspect the screenshot, and fix clipping, overflow, and wrapped copy. Use the template's URL parameters to screenshot a specific state, and its media and ambient toggles for the two optional height contributions.
 
-Build three variants only when the user explicitly asks for variants, a model bakeoff, or collision thinking (碰撞). For three, run one per model from the pstack `arena runners` line, default opus, sonnet, and fable, each with its own output path. Use `pstack:poteto-agent` when available and run them in parallel. Require each to render and inspect its own screenshot.
+Build three variants only when the user explicitly asks for variants, a model bakeoff, or collision thinking. For three, run one per model from the pstack `arena runners` line, default opus, sonnet, and fable, each with its own output path. Use `pstack:poteto-agent` when available and run them in parallel. Require each to render and inspect its own screenshot.
 
 For one mockup, report its stance, the states it renders, the locale keys and both translations, the icon mapping, anything mygo cannot express, the screenshot path, and the rejected alternatives. For three, require the same from each variant.
 

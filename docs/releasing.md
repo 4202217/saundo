@@ -41,7 +41,7 @@ Audit the docs against the tree before the release commit. Fix drift in the same
 
 - `docs/ui.md`, `docs/implementation.md`, `docs/protocol.md`, `docs/devices.md`, `docs/architecture.md`, and `docs/platforms.md`: the code and behavior they describe.
 - `docs/verification.md`: the `Currently pending` list and the dated evidence. Keep every unverified feature in the list. Graduate this release's fully-homed dated batches into Graduated in the same audit — the audit never leaves its own release's batch for later.
-- `CHANGELOG.md`: the English canonical. It must be ASCII and use English UI descriptions. Add the `## <version> - <date>` section. Write every added, changed, and fixed entry as ONE sentence in the user's language: name the problem that is gone, in standard written words a user would use — never colloquial or onomatopoeic terms (噪声 and 杂音, never 滋滋). Nothing else in the entry — no mechanism, no measurements, no testing or verification narrative, no before/after tour. Keep file, type, function, protocol-field, and counter names out unless the user must act on them. The changelog is a list of fixes, not an essay; if a fix needs more than one sentence, the fix note and the docs carry the rest.
+- `CHANGELOG.md`: the English canonical. It must be ASCII and use English UI descriptions. Add the `## <version> - <date>` section. Write every added, changed, and fixed entry as ONE sentence in the user's language: name the problem that is gone, in standard written words a user would use — never colloquial or onomatopoeic terms (noise or hiss, never a buzz). Nothing else in the entry — no mechanism, no measurements, no testing or verification narrative, no before/after tour. Keep file, type, function, protocol-field, and counter names out unless the user must act on them. The changelog is a list of fixes, not an essay; if a fix needs more than one sentence, the fix note and the docs carry the rest.
 - `CHANGELOG.zh-CN.md`: the Chinese counterpart with the same version headings. The app's update history reads it when the app language (`i18n.Locale`) starts with `zh`.
 - Links and screenshots. Bump the `reviewed-through` dates on the docs you touched.
 
@@ -101,7 +101,7 @@ Run the acceptance gate before the release commit:
 mingw32-make check
 ```
 
-If mingw32-make is absent, run the commands in `AGENTS.md`.
+If mingw32-make is absent, run the same recipe from the Makefile.
 
 Build the app locally:
 

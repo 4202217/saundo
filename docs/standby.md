@@ -85,7 +85,7 @@ AirFlash counts from the last audio sample; saundo does too.
 
 ## Manual lamp action
 
-Any user `SetLamp` call while the session is idle lifts the dark phase and suppresses it until the next audible audio. This covers turning the light on and changing its mode or template. The hold is per session and is not written to settings. A manual 关灯 stays authoritative; dark standby is a no-op while `Lamp.Off` is true.
+Any user `SetLamp` call while the session is idle lifts the dark phase and suppresses it until the next audible audio. This covers turning the light on and changing its mode or template. The hold is per session and is not written to settings. A manual light-off stays authoritative; dark standby is a no-op while `Lamp.Off` is true.
 
 ## Settings
 
@@ -97,10 +97,10 @@ Any user `SetLamp` call while the session is idle lifts the dark phase and suppr
 
 ## UI
 
-- The lamp settings page gets one row at the bottom of the card, after the templates. It reads 「自动关闭氛围灯」 and carries one 150×28 select with 从不, 1, 5, 10, and 30 分钟. The default is 30 分钟. Selecting 从不 is the off state; there is no separate switch.
-- The UI maps that single select to the settings pair. 从不 sets `Enabled` false, and a minute value sets `Enabled` true with that `IdleMinutes`.
-- The flyout lamp card shows 「待机」 and its power action reads 「开灯」 while dark. Pressing it holds the light on until the next audio.
-- The device row or footer shows 「已待机 · 播放声音即唤醒」 while dark.
+- The lamp settings page gets one row at the bottom of the card, after the templates. It reads Turn off automatically and carries one 150×28 select with Never, 1, 5, 10, and 30 min. The default is 30 min. Selecting Never is the off state; there is no separate switch.
+- The UI maps that single select to the settings pair. Never sets `Enabled` false, and a minute value sets `Enabled` true with that `IdleMinutes`.
+- The flyout lamp card shows Standby and its power action reads `Turn on ambient light` while dark. Pressing it holds the light on until the next audio.
+- The device row or footer shows `Standby · wakes when sound plays` while dark.
 - `Snapshot` gains `Standby bool` for the live phase and `StandbyEnabled` and `StandbyMinutes` for the setting. `AudioIdle` keeps its current meaning for the tray face.
 - New copy goes through `cmd/saundo/locales` in both languages.
 - The settings row, the flyout label, and the power state get a mockup and approval before production UI code. The flyout template renders the standby state with `?state=standby`.
