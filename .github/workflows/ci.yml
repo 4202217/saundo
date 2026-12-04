@@ -17,6 +17,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The commit-message gate reads this branch's own commits, so the
+          # base revision has to be present.
+          fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -40,6 +44,20 @@ jobs:
         run: go run ./scripts/check-arch
       - name: Size
         run: go run ./scripts/check-size
+      - name: Docs
+        run: go run ./scripts/check-docs
+      - name: Commit messages
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            range="${{ github.event.pull_request.base.sha }}..HEAD"
+          else
+            range="${{ github.event.before }}..HEAD"
+          fi
+          if [ "${range%%..*}" = "0000000000000000000000000000000000000000" ]; then
+            range="HEAD"
+          fi
+          go run ./scripts/check-commits "$range"
       - name: Tests
         run: go test -short ./...
       - name: Verify map
@@ -75,6 +93,8 @@ jobs:
         run: go run ./scripts/check-arch
       - name: Size
         run: go run ./scripts/check-size
+      - name: Docs
+        run: go run ./scripts/check-docs
       - name: Tests
         env:
           # Headless runs cannot answer a keychain prompt; the creds tests

@@ -2,8 +2,8 @@
 
 The flyout's playback area: the Now Playing media card, the latency
 segments, and the per-target mixers on the session's device rows. Capture
-status lives on the settings 采集 page, and the diagnostics log row lives
-on the settings 关于 page.
+status lives on the settings Capture page, and the diagnostics log row lives
+on the settings About page.
 
 ## Sub-features
 
@@ -23,31 +23,31 @@ on the settings 关于 page.
   AP2 only; an AP1 session never arms the poll.
 - Row actions and the notice bar: the trailing action column is one fixed
   92 DIP and its verb comes from the published TargetState — the joining row
-  offers 取消, members and reopening rows offer 断开连接, a failed row offers
-  重试 (`flyout_devices.go:425-478`; `target_controls.go:12-26,145-180`);
+  offers Cancel, members and reopening rows offer Disconnect, a failed row offers
+  Retry (`flyout_devices.go:425-478`; `target_controls.go:12-26,145-180`);
   rows carry no selection tint (`flyout_devices.go:126-133`), and the device
-  head carries 全部断开 only for two or more live targets. A member that
+  head carries Disconnect all only for two or more live targets. A member that
   dies while the rest keep playing, or a join that briefly pauses the
   others, shows a 44-DIP accent bar under the device card — the loss names
-  the member with 重试 and a dismiss, the join warns with a dismiss; it
+  the member with Retry and a dismiss, the join warns with a dismiss; it
   clears on the next user action or after 8 s, and the flyout grows 52 DIP
   while it shows (`session_notice.go:53-121`; `flyout_height.go:47`;
   `TestMemberDeathPublishesANotice`, `TestSessionNoticeAddsItsHeight`).
-- Latency: the flyout's four segments (低延迟 / 标准 / 稳定 / 自定义, default
-  低延迟) sit under the media card; the values
-  (200 ms / 1.5 s / 2 s / 20–2000 ms) are the settings 音频 tile text. Their
+- Latency: the flyout's four segments (Low / Standard / Stable / Custom, default
+  Low) sit under the media card; the values
+  (200 ms / 1.5 s / 2 s / 20–2000 ms) are the settings Audio tile text. Their
   14-DIP mode glyphs lead-align with an 8-DIP inner inset, and the first
   glyph sits on the 22-DIP content column. The effective value shows on the
   playback head
   (a bare `700 ms`, no label). Preset clicks debounce the session restart 300 ms,
   the custom slider 500 ms (constants `latency.go:20-21`); the effective
   value is base + the receiver's DSP/DAC delay, clamped 20–4000 ms
-  (`EffectiveLatencyMS`). The 托盘面板中显示 switch that
+  (`EffectiveLatencyMS`). The Show in tray panel switch that
   hides the
-  segment row lives in the settings window's 音频 page latency-card header,
+  segment row lives in the settings window's Audio page latency-card header,
   not in the flyout.
 - Now Playing media card: an 18-DIP shell-resolved app icon and app name
-  (未知应用 only when the shell cannot resolve one) with the session-switch
+  (Unknown app only when the shell cannot resolve one) with the session-switch
   arrow on a 20-DIP button; the card follows the system's current session,
   and the arrow pins another until the current session changes; a
   fixed-52-DIP-tall poster whose width follows
@@ -58,7 +58,7 @@ on the settings 关于 page.
   bare foreground-colored 12-DIP glyphs on 24-DIP hit areas, 2 DIP apart
   and starting on the card's content column; only the hovered button draws
   its 24-DIP circle, and each calls `nowplaying.Control`. The row then shows
-  elapsed, the cover-field fill (solid `p.fg` when 封面配色 is off; only the
+  elapsed, the cover-field fill (solid `p.fg` when Cover colors is off; only the
   cover-sampled gradient is gated), thumb, and remaining. A session with no timeline
   keeps the same row as an empty track: no fill, thumb, times, or copy.
   Refreshed every 2 s from the platform Now Playing source (SMTC on Windows,
@@ -69,46 +69,46 @@ on the settings 关于 page.
   With no session at all the card is not drawn: the playback card keeps the
   latency row alone — and with neither media nor the latency row the whole
   playback section drops out, taking its head, borders, and 33-DIP gap with
-  it — and `fitFlyout` shrinks the flyout by the card's 150 DIP. The 正在播放 settings page controls the card: the 媒体卡片
-  header's 托盘面板中显示 switch, 封面 (无/默认/媒体), 播放控制, 封面配色,
-  and 音频电平. The switch only hides the flyout card and shortens the
+  it — and `fitFlyout` shrinks the flyout by the card's 150 DIP. The Now Playing settings page controls the card: the Media card
+  header's Show in tray panel switch, Cover (None/Default/Media), Playback controls, Cover colors,
+  and Audio level. The switch only hides the flyout card and shortens the
   flyout; the preview stays live and the option rows stay active. The
   settings preview shows the live card, or a sample when nothing plays.
   There is no receiver-push switch: changed tracks always forward as DMAP
   plus the cover image while streaming, independent of the card's display
   setting.
-- Capture source: 系统声音 follows the platform default output (WASAPI on
+- Capture source: System audio follows the platform default output (WASAPI on
   Windows, the Core Audio tap on macOS), pins a specific endpoint, or, on
   macOS 14.4+, captures one or more selected apps (`settings_window.go:813-849`;
   the app picker at `:985-1045`; a queued async restart supersedes the
-  in-flight one). The settings 采集状态
+  in-flight one). The settings Capture status
   row names the endpoint and rate; the flyout does not.
-- Mute local output: the 连接 page's 连接后静音本机输出 switch mutes the
+- Mute local output: the Connection page's Mute local output while connected switch mutes the
   local render endpoint while streaming and restores it on disconnect, quit,
   or switch-off, with a guard file for a crash
   (`settings_window.go:551-568`; `internal/engine/mute.go`). On macOS with a
-  per-app selection the switch reads 连接后静音所选应用 and tap-mutes the
+  per-app selection the switch reads Mute the selected apps while connected and tap-mutes the
   selected apps instead; no guard file is written in that mode. The mute is
   held across a cohort rebuild for a latency or receiver-delay edit or an
   added target, and it is restored if the rebuild fails
   (`startPlan` in `cohort.go`; `closeSession` in `engine.go`).
-- Receiver add: while streaming, another online receiver row offers 连接;
+- Receiver add: while streaming, another online receiver row offers `Connect`;
   choosing it adds that receiver to the session and rebuilds the whole cohort
   from a new plan, so the mute and the session's settings survive the gap
   (`connectTargets` and `startPlan` in `cohort.go`; the row action in
-  `flyout.go`). An active row's 断开连接 removes only that target; the device head's 全部断开 ends the whole session. A
+  `flyout.go`). An active row's Disconnect removes only that target; the device head's Disconnect all ends the whole session. A
   rejected add (clock conflict, local receiver, offline pair, FairPlay)
   publishes its reason while the cohort keeps streaming. While a connect is
   in progress the other rows are disabled, and an add that cannot open its new
   cohort restores the local output.
 - Takeover: a clean control close during streaming is terminal. The flyout
-  footer reads 已被其他设备接管 and the active receiver row offers
-  重新连接 (`flyout.go:418-426`; the row action at
+  footer reads Taken over by another device and the active receiver row offers
+  Reconnect (`flyout.go:418-426`; the row action at
   `flyout_devices.go:459-478`; `docs/ui.md`).
 - Idle standby: five seconds after the last audible block the source idle
   phase starts, and after the configured threshold counted from that block
   the engine sends playback state 2, the top display goes dark, and the
-  flyout lamp card shows the 待机 chip (`internal/engine/engine.go` idle
+  flyout lamp card shows the Standby chip (`internal/engine/engine.go` idle
   phase and dark base; the dark gate; see [ambient-light.md](ambient-light.md)).
 - Idle suspension: five seconds after the last audible block the engine
   suspends the pacer and pauses the silence meter
@@ -135,8 +135,8 @@ on the settings 关于 page.
   within tens of ppm (`internal/airplay/sender/media_clock.go`); a rising
   underrun count with a sagging cushion means the capture delivery, not the
   receiver.
-- Diagnostics card: the 诊断日志 row on the settings 关于 page opens a log
-  dialog whose 复制 button puts the visible log on the clipboard
+- Diagnostics card: the Diagnostic log row on the settings About page opens a log
+  dialog whose Copy button puts the visible log on the clipboard
   (`log_dialog.go:11-42`).
 
 ## How to get to it (user POV)
@@ -157,7 +157,7 @@ SAUNDO_PREVIEW_DIR="$EV/frames" go test -run TestRenderPreviews ./internal/app/
 
 Live app: connect (see discovery-and-connect), then move the slider and
 confirm `SET_PARAMETER volume` answered 200 in the log; switch latency and
-confirm one `streaming to` restart with the new `延迟` value on the ALAC
+confirm one `streaming to` restart with the new latency value on the ALAC
 line; play a real 440 Hz WAV through the default device (Windows `Add-Type`
 with `System.Media.SoundPlayer`, or any player) and confirm the stream stays
 up with no drop warning in the diagnostics log. Start a media session in
@@ -170,7 +170,7 @@ settle to five dots when the session pauses. Switch between a square cover
 and a 16:9 Chrome thumbnail and confirm the poster gets wider while the card
 height stays fixed. A session with no timeline (some browser video tabs)
 must show an empty progress track, not a status line or a fake fill. In the
-设置 → 正在播放 page, turn 托盘面板中显示 off: the flyout card disappears
+Settings → Now Playing page, turn Show in tray panel off: the flyout card disappears
 and the flyout shortens, while the preview stays live and the option rows
 stay active; turn it on again and the card returns. Close
 every player and confirm the media card disappears entirely and the flyout
@@ -179,7 +179,7 @@ status line, or reserved blank under the device card.
 
 Proven end state: the playback head carries the selected latency, the
 member row's mixer matches the receiver's own volume, and the settings
-采集状态 names the endpoint that is actually rendering.
+Capture status names the endpoint that is actually rendering.
 
 ## Gotchas
 
@@ -211,7 +211,7 @@ member row's mixer matches the receiver's own volume, and the settings
   tester shows one static frame.
 - App names come from the Windows shell (the Applications folder, then the
   running executable's version resource); the fixed map is only the last
-  fallback. Only an app the shell cannot resolve shows 未知应用 while the
+  fallback. Only an app the shell cannot resolve shows Unknown app while the
   session's title and art still render. Do not treat that as a read failure.
 - A silent desktop proves nothing about audio content — WASAPI on a silent
   desktop still negotiates formats. Audible output is user-confirmed.

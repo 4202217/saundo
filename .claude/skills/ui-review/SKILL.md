@@ -98,13 +98,13 @@ user-visible result.
 
 ## The rules that bite
 
-- One entity, one name: 接收器, 托盘面板, 播放, 采集, 媒体卡片, 氛围灯,
-  顶屏. The page and nav say 正在播放; the card says 媒体卡片. The full table
+- One entity, one name: receiver, tray panel, play, capture, media card, ambient light,
+  top display. The page and nav say Now Playing; the card says Media card. The full table
   is in `docs/ui-copy.md`.
 - A display switch controls presence in the tray panel only. The media card and
-  the latency row use `托盘面板中显示` + switch; hiding either leaves the
+  the latency row use `Show in tray panel` + switch; hiding either leaves the
   preview and the option rows active, and the feature keeps working. The
-  ambient card is permanent and carries a power action (关灯/开灯); off darkens
+  ambient card is permanent and carries a power action (light off, light on); off darkens
   the top display and keeps the card.
 - Notes: a caveat about something outside the card sits under the card as
   `infoNote` with the info glyph in a 16-DIP slot, 11.5 px muted, wrapping. A
@@ -115,11 +115,11 @@ user-visible result.
 - Ladder: 26 row action, 28 field commit, 30 card action, 34 dialog. Rows are
   56 DIP. Type is 8.5/10.5/11.5/12.5/13/15/18. Cards are 10 in the flyout and
   12 in settings; dialogs 14. Chips are 22 status, 20 inline, 18 count.
-- State wording has one long form and one chip form, e.g. 正在连接… / 连接中,
-  正在通过 {name} 播放 / 正在播放. Latency uses `settings.LatencyText`: under
+- State wording has one long form and one chip form, e.g. `Connecting…` / `Connecting`,
+  `Streaming to {name}` / `Streaming`. Latency uses `settings.LatencyText`: under
   1000 ms prints `700 ms`, otherwise `1.5 s`.
 - The update surface names the release the build is, marks a local build as
-  本地构建, and never shows the git describe suffix.
+  Local build, and never shows the git describe suffix.
 
 ## Gotchas
 

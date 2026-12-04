@@ -88,7 +88,7 @@ Run the acceptance gate:
 mingw32-make check
 ```
 
-If mingw32-make is absent, run the commands in `AGENTS.md`.
+If mingw32-make is absent, run the same recipe from the Makefile.
 
 Build the release candidate:
 

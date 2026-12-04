@@ -17,7 +17,7 @@ Pick by what the proof needs. Cheapest that proves the claim wins.
 
 1. **Headless UI** (no window, no device): `go test` renders the real view
    functions through `ui.NewTester` with a fixture snapshot. Clicks
-   (`tt.Click("连接")`), text assertions (`tt.HasText`), and PNG frames. Use
+   (`tt.Click("Connect")`), text assertions (`tt.HasText`), and PNG frames. Use
    for UI behavior, layout, locale, and motion.
 2. **Protocol** (no device): `go test ./internal/airplay/sender/` drives the
    full AP2 handshake against the in-process fake receiver. Use for pairing,
@@ -57,8 +57,8 @@ mingw32-make check
 ```
 
 The `make check` target in the Makefile owns the step list; read it there
-instead of enumerating it here, where a copy drifts. If mingw32-make is missing, run
-the commands in AGENTS.md. A live run on a red gate proves nothing about the
+instead of enumerating it here, where a copy drifts. If mingw32-make is missing, run its
+recipe from the Makefile. A live run on a red gate proves nothing about the
 change.
 
 ## 2. Launch
@@ -120,7 +120,7 @@ single-instance lock with the release app.
 Both platform flows are proven. The macOS run on 2026-11-16 (Darwin 27.3.0
 arm64, commit 1326401) launched the plain `bin/saundo-e2e` executable — no
 `.app` bundle — and both windows existed: the flyout hidden, and
-`设置 · 声渡` reporting `visible:true` after the flyout's 设置 press. Both
+`Settings · Saundo` reporting `visible:true` after the flyout's Settings press. Both
 element trees read, presses changed the tree, and both screenshots
 rendered. The macOS differences are the binary names (no `.exe`), `HOME`
 instead of `APPDATA` for the data dir, and `--socket` on `open` only —
@@ -171,7 +171,7 @@ in the run, run the doctor again before concluding anything.
 
 Known trap it reports: `saundo.log` can be missing on disk while the app
 runs — a deleted file leaves the app writing to a dangling handle. The live
-log is then the 诊断日志 row on the settings 关于 page (its 复制 button puts
+log is then the Diagnostic log row on the settings About page (its Copy button puts
 it on the clipboard).
 
 ## 4. Drive
@@ -187,7 +187,7 @@ go test -run 'TestViewRendersDevicesAndStatus|TestFlyoutLatencySegmentSelects' -
 `previewApp()` in `internal/app/app_test.go` is the fixture snapshot. A new
 journey is a new Go test in the owning package: build the fixture, render
 with `ui.NewTester(a.view, w, h)`, click with stable handles — the visible
-locale string (`连接`, `断开`, `设置`) is the selector; never coordinates —
+locale string (`Connect`, `Disconnect`, `Settings`) is the selector; never coordinates —
 assert with `tt.HasText`, and `tt.Frame()` + `png.Encode(tt.Image())` for
 evidence. Advance animations with `tt.Advance(d)`.
 
@@ -218,7 +218,7 @@ loop is snapshot, act with `--settle`, read the diff. The flyout usually
 starts hidden because its tray icon sits in the hidden-icons overflow.
 Hidden windows still answer tree, act, and capture, but the PNG is then the
 frame the window would draw, not proof it drew on screen. Press the flyout's
-设置 button to raise the settings window when the evidence needs a visible
+Settings button to raise the settings window when the evidence needs a visible
 window. Animated windows may never settle; use `wait <selector>` or
 `wait --text` instead of `--settle`.
 
@@ -229,7 +229,7 @@ window. Animated windows may never settle; use `wait <selector>` or
   ```bash
   powershell -NoProfile -ExecutionPolicy RemoteSigned -File .claude/skills/verify/scripts/capture-window.ps1 -Out /tmp/saundo-verify/flyout.png
   # settings window: -Class MyGoWindow -ProcId <pid> — its title follows the
-  # app locale (设置 · 声渡 under zh-CN, Settings · Saundo under en)
+  # app locale (`Settings · Saundo` under en, the zh-CN title under zh-CN)
   ```
 - Act: real user paths only. Click the tray icon or the flyout's own
   buttons; the tray icon lives in the taskbar or the hidden-icons overflow,
@@ -266,7 +266,8 @@ Capture, into `$EV`:
 
 - **The action and the resulting state**, not just the final screen: the PNG
   before and after a click, the log excerpt spanning the action (copy
-  `saundo.log`, or paste 复制日志 output into `$EV/log.txt`).
+  `saundo.log`, or press `Copy` in the log dialog and paste it into
+  `$EV/log.txt`).
 - Side effects where they land: `settings.json` / `receivers.json` copies
   (plain config — fine to copy), the exit code of a second-launch handover,
   `go test -v` output. Never copy `credentials.dat` — DPAPI-protected

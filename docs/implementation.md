@@ -1,4 +1,4 @@
-<!-- reviewed-through: 2026-12-01 -->
+<!-- reviewed-through: 2026-12-04 -->
 
 # Implementation overview
 
@@ -102,7 +102,7 @@ flyout cannot move the preview away from the top display.
 | Package | Responsibility |
 |---|---|
 | `cmd/saundo` | Entry point; `mygo.json` carries name, version, and the embedded icon (`resources/icon.png`) |
-| `internal/app` | mygo UI: tray flyout (`flyout.go`, adaptive height, with the ambient-light card in `lamp.go`), settings window (`settings_window.go`, nine pages behind a 190 sidebar, with the 正在播放 page in `settings_window.go` and the 关于 page in `about.go`; its creation in `settings_window_create.go`), the log dialog (`log_dialog.go`), the ambient-light page and its idle standby row (`lamp.go`), the receiver-management page and dialogs (`receivers_page.go`, `receivers_dialogs.go`, including the disabled 本机 row for this host's own receiver), the update service and notes dialog (`update.go`, `update_dialog.go`, `update_history.go`, state shared with the settings 更新 page and the flyout chip; the same path on both platforms, each updating from its own signed manifest), the tray flyout window creation (`flyout_window.go`), window sizing and the text-scale zoom (`window_scale.go`), the tray menu model and native menu (`tray_menu.go`), the settings preview's sample card (`now_playing_preview.go`), tray and menu icons, receiver glyphs (the filled set in `icons_sf_gen.go`), the phase/state-face derivation and shared widgets with their motion primitives (`ui_kit.go`), palette mapping (`theme.go`), and the airgoplay→saundo data migration (`migrate.go`). The design language these implement is in [ui.md](ui.md) |
+| `internal/app` | mygo UI: tray flyout (`flyout.go`, adaptive height, with the ambient-light card in `lamp.go`), settings window (`settings_window.go`, nine pages behind a 190 sidebar, with the Now Playing page in `settings_window.go` and the About page in `about.go`; its creation in `settings_window_create.go`), the log dialog (`log_dialog.go`), the ambient-light page and its idle standby row (`lamp.go`), the receiver-management page and dialogs (`receivers_page.go`, `receivers_dialogs.go`, including the disabled Local row for this host's own receiver), the update service and notes dialog (`update.go`, `update_dialog.go`, `update_history.go`, state shared with the settings Updates page and the flyout chip; the same path on both platforms, each updating from its own signed manifest), the tray flyout window creation (`flyout_window.go`), window sizing and the text-scale zoom (`window_scale.go`), the tray menu model and native menu (`tray_menu.go`), the settings preview's sample card (`now_playing_preview.go`), tray and menu icons, receiver glyphs (the filled set in `icons_sf_gen.go`), the phase/state-face derivation and shared widgets with their motion primitives (`ui_kit.go`), palette mapping (`theme.go`), and the airgoplay→saundo data migration (`migrate.go`). The design language these implement is in [ui.md](ui.md) |
 | `internal/engine` | UI-agnostic session controller: command handling (`commands.go` carries the command vocabulary), the session plan and its cohort transport (`plan.go`, `cohort.go`), per-target volume and channel commands and the target control projection (`target_controls.go`), receiver management (`receivers.go`, `receivers_cmd.go`), the stereo-combo lifecycle — link two receivers, unlink, swap sides in place (`combo.go`), silence meter (`silence.go`), the idle phase with its suspension, resume, and dark standby (`idle.go`), the long-idle rebuild (`long_idle.go`), capture-source adoption (`capture_apply.go`), capture level tap and delayed frames (`LevelFrame`), the local-output mute and its crash guard (`mute.go`; endpoint and guard-file calls run on a dedicated worker, never the event loop; a per-app tap takes its own mute instead), the multi-app selection (`captureApps`, persisted as bundle IDs), the ambient-light image cache and application (`engine.go`), diagnostics aggregation (`diagnostics.go`), the launch cache and duplicate/prefill policy (the ratio lands on every close and a pair or combo is sized per member), the capture retry backoff, snapshots |
 | `internal/discovery` | mDNS browse through a logger that drops the client's repeated IPv6 bind failures, plus a directed unicast fallback (ARP neighbors and remembered hosts, every fifth cycle), TXT parsing, `_raop`/`_airplay` merge, stereo-group collapse (`tsid`/`igl`/`gpn`), offline marking (the window is at least one directed-pass period plus its timeout), and local marking when an advertised address belongs to this host (`device.Device.Local`) |
 | `internal/capture` | WASAPI shared-mode loopback (`capture_windows.go`), the Windows per-app process-loopback leaf (`app_windows.go`, not offered in the product; see platforms.md), the macOS Core Audio process tap aggregated with the output device, including the selected apps' stereo mixdown resolved from bundle IDs and its own local mute (`capture_darwin.go`, `SetProcessMuted`), and its device mute (`mute_darwin.go`), format conversion (`convert.go`), the 30-second device-retry backoff, and the render endpoint's mute state (`mute_windows.go`) used by the connection mute |
@@ -196,9 +196,9 @@ with its device row and published controls, plus the joined session name and
 the slowest member's effective latency. The tray, the connection page, the
 settings sidebar, and the playback head's latency line read that layer instead
 of a single selected device; the flyout already renders one row per member.
-The connection page draws two sections from it: 已连接设备 lists the members
+The connection page draws two sections from it: Connected devices lists the members
 with their channel, volume, and state, naming retransmits and trailing-window
-underruns only when notable, and 本次连接 reads `Snapshot.Diagnostics` for
+underruns only when notable, and This connection reads `Snapshot.Diagnostics` for
 uptime, stability, the session retransmit share, and reconnects while the
 session streams. A dropped member leaves the list and appears as the engine
 notice's reconnect row. Neither card restates a setting or a device constant. Two selection
@@ -235,7 +235,7 @@ errors; `Degraded` reads the growth of those four over the last 60 seconds.
 `Diagnostics` publishes only `RecentUnderruns` and `RecentDropped`, while
 its `SendErrors` and `EncryptErrors` are lifetime totals.
 `TargetControl.Health.RecentUnderruns` uses the same per-member samples. Joining a receiver or rebuilding the cohort can
-pad a packet or two with silence, and that blip stops reading as 有卡顿 once
+pad a packet or two with silence, and that blip stops reading as Stuttering once
 it ages out. A counter that moves backwards means its sender session
 restarted, so its window starts over. While a session streams the engine
 publishes diagnostics every 5 seconds (`statsWake`), which is what expires a
@@ -307,13 +307,13 @@ controls that target and names it; a hardware knob report updates only that
 target's value. The row's speaker button mutes by taking the target volume to
 zero and restores the level it remembered in the app (`mutedVolume`, session
 state only). A single receiver's channel button cycles stereo → left → right
-and saves the patch; a stereo target has no channel button. A row's 断开连接 sends `DisconnectTarget`: the engine drops that key,
+and saves the patch; a stereo target has no channel button. A row's Disconnect sends `DisconnectTarget`: the engine drops that key,
 rebuilds the cohort with the rest while holding the mute, and the last key
 takes the full-disconnect path. The flyout draws a member's mixer for as long
 as the target is a member, so a rebuild never takes an established row's
 controls away, and its action column keeps one width. The row's action is a
-table on the published `TargetState`: the joiner offers 取消, a member and a
-reopening target offer 断开连接, a failed target offers 重试, and a device with
+table on the published `TargetState`: the joiner offers Cancel, a member and a
+reopening target offer Disconnect, a failed target offers Retry, and a device with
 no role falls back to the phase (connect, disabled connect, or offline). The app
 keeps no session markers; the engine's plan carries the joiner
 (`sessionPlan.joinKey`) and clears it when the launch resolves. A channel change saves to the registry and calls
@@ -344,7 +344,7 @@ follows the same isolation rule once another independent target already
 streams: the failed target leaves the session and the survivors rebuild, while
 a failure with no survivor retries the whole set. A stereo pair is one target,
 so a streaming sibling is not a survivor and the pair retries whole. A launch
-failure with a refused password is not retried: the sender marks it (`PasswordRejected`, from the RTSP digest replay and the HAP pairing rejection), the engine publishes `ErrPasswordRejected`, opens the password prompt for that target, and schedules no reconnect. The dead arm then drops the refused member and rebuilds the survivors, so the rest of the session keeps playing; a single-target session keeps the prompt without a ladder. The isolated loss publishes a `SessionNotice` naming the target and its survivor count; the flyout shows it with 重试 and clears it on the next user connect or after 8 s. A join in progress needs no engine state: the flyout derives it from a `TargetJoining` member beside an existing one.
+failure with a refused password is not retried: the sender marks it (`PasswordRejected`, from the RTSP digest replay and the HAP pairing rejection), the engine publishes `ErrPasswordRejected`, opens the password prompt for that target, and schedules no reconnect. The dead arm then drops the refused member and rebuilds the survivors, so the rest of the session keeps playing; a single-target session keeps the prompt without a ladder. The isolated loss publishes a `SessionNotice` naming the target and its survivor count; the flyout shows it with Retry and clears it on the next user connect or after 8 s. A join in progress needs no engine state: the flyout derives it from a `TargetJoining` member beside an existing one.
 
 ## A connect, end to end
 
@@ -422,7 +422,7 @@ failure with a refused password is not retried: the sender marks it (`PasswordRe
    `internal/engine/long_idle.go`). A receiver that kept the continuous
    stream was never starved, so the rebuild skips it.
    The engine reapplies the ambient light once the session streams:
-   the manual 关灯 sends the paused playback state; cover priority hands the
+   the manual light-off sends the paused playback state; cover priority hands the
    slot to the media cover and keeps the display lit, and a template owns the
    slot with its image. A media pause keeps the current light. With cover
    priority on and no media cover, the sender stops sending an image and the
@@ -444,7 +444,7 @@ failure with a refused password is not retried: the sender marks it (`PasswordRe
 
 All under `%APPDATA%\saundo\` on Windows and `~/Library/Application Support/saundo/` on macOS:
 
-- `settings.json` — configuration (`internal/settings`), including the update preferences (automatic checks and downloads, skipped version, last check), the tray animation switch, the language and appearance choices, the Now Playing panel options, the local-output mute, the per-app capture selection (`captureAppIds`, `captureAppNames`), the last session's target combination (`lastTargets`), and the global ambient-light choice (`lamp.off`, `lamp.cover`, `lamp.preset`). The mute and the light default on; `lamp.off` defaults to false, `lamp.cover` to true, and the preset to `dune` (沙丘). An old `lamp.enabled` is inverted into `lamp.off`; an old `preset: "media"`, an empty preset, or an unknown value turns cover mode on and resets the template to `dune`; a valid template keeps cover priority off unless the file also stored `cover: true`. The legacy `origin` value is handled by the same fallback. The legacy `autoConnect` flag and `passwords` map stay decodable but unread: migration seeds the registry's auto-connect entry and moves passwords to the OS secret store. Writes are field-owned: `Store.Update` loads, merges, and saves under one lock; `MergeApp` and `MergeEngine` copy only the fields each side owns; a reflection test requires every field to be classified; and only the two startup saves write the whole file, because they run before the engine exists.
+- `settings.json` — configuration (`internal/settings`), including the update preferences (automatic checks and downloads, skipped version, last check), the tray animation switch, the language and appearance choices, the Now Playing panel options, the local-output mute, the per-app capture selection (`captureAppIds`, `captureAppNames`), the last session's target combination (`lastTargets`), and the global ambient-light choice (`lamp.off`, `lamp.cover`, `lamp.preset`). The mute and the light default on; `lamp.off` defaults to false, `lamp.cover` to true, and the preset to `dune` (Dune). An old `lamp.enabled` is inverted into `lamp.off`; an old `preset: "media"`, an empty preset, or an unknown value turns cover mode on and resets the template to `dune`; a valid template keeps cover priority off unless the file also stored `cover: true`. The legacy `origin` value is handled by the same fallback. The legacy `autoConnect` flag and `passwords` map stay decodable but unread: migration seeds the registry's auto-connect entry and moves passwords to the OS secret store. Writes are field-owned: `Store.Update` loads, merges, and saves under one lock; `MergeApp` and `MergeEngine` copy only the fields each side owns; a reflection test requires every field to be classified; and only the two startup saves write the whole file, because they run before the engine exists.
 - `receivers.json` — the receiver registry (`internal/receivers`): one entry per remembered receiver, stereo pair, stereo combo (two member keys in playback order), or manually added receiver, with hidden, auto-connect, delay, the stereo channel preference (`channel`: `stereo`, `left`, or `right`; empty and unknown read as stereo), last address, cached member addresses, feature/auth bits, the target's own last session's retransmit ratio (a pair or combo also stores each member's own ratio), and sighting-time fields. Written atomically, versioned, and only by the engine goroutine (the startup migration runs before the engine exists). A file that fails to parse, cannot be read, or was written by a newer schema is never overwritten.
 - `credentials.dat` — protected credential JSON keyed by receiver
   `deviceid` (`internal/airplay/creds`), holding the HAP long-term keys plus receiver passwords under the `password:` namespace. DPAPI protects it on Windows; on macOS a Keychain-held master key encrypts it with AES-256-GCM. A file that fails to decrypt is moved to `credentials.dat.corrupt-<UTC time>` and a fresh store is created in its place — but only when the blob itself failed authentication: a key-side failure such as a locked Keychain or a malformed master-key override keeps the file and serves the last known state instead of quarantining a store that would decrypt once the key returns. The next connect logs the quarantined path and says a receiver may need to be paired again.
@@ -477,8 +477,7 @@ names an identity, replaces `bin/saundo.app`, and opens it.
 `mingw32-make platforms` (or `go run ./scripts/check-platforms`) builds and
 vets both targets on either host and rejects platform imports outside tagged
 files; it runs inside `make check` and in CI. `go run ./scripts/check-arch`
-enforces the import seams, the concurrency rules, and the dependency allowlist
-from AGENTS.md.
+enforces the import seams, the concurrency rules, and the dependency allowlist.
 `go run ./scripts/check-size` holds the line budget, and `go run
 ./scripts/verify-map` checks the verification skill's feature map against the
 tree. All three run inside `make check` and in CI, together with

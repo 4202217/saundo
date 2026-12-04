@@ -5,9 +5,11 @@
 // code, and a data channel made without a visible capacity, whether its type
 // is written out or named anywhere in the same package. A struct{} signal
 // channel is allowed, and a channel type imported from another package is
-// beyond what a parser-only check can see. It also rejects a direct dependency
-// that is not on the allowlist, so a stale library cannot enter just because
-// it compiles.
+// beyond what a parser-only check can see. It rejects an `import "C"`, because
+// the build is pure Go, and a socket, process, or syscall imported by a
+// sans-I/O package, because those belong to the host. It also rejects a direct
+// dependency that is not on the allowlist, so a stale library cannot enter just
+// because it compiles.
 package main
 
 import (
@@ -72,6 +74,15 @@ var sansIOPackages = []string{
 	"internal/airplay/alac/",
 	"internal/airplay/device/",
 	"internal/audio/",
+}
+
+// hostImports name the packages that reach the OS. A sans-I/O package takes
+// bytes in and returns bytes out, so a socket, a process, or a syscall there
+// belongs to the host instead.
+var hostImports = map[string]string{
+	"net":     "sockets belong to the host, which pushes connection events in",
+	"syscall": "the OS boundary belongs to the host",
+	"os/exec": "a child process belongs to the host, never the sans-I/O core",
 }
 
 // timerCalls name the standard-library helpers that leave a timer or ticker
@@ -206,6 +217,18 @@ func checkImports(rel string, f *ast.File) []string {
 	for _, imp := range f.Imports {
 		p, err := strconv.Unquote(imp.Path.Value)
 		if err != nil {
+			continue
+		}
+		if p == "C" {
+			out = append(out, fmt.Sprintf("%s imports C; the build is pure Go with CGO_ENABLED=0", rel))
+			continue
+		}
+		why, host := hostImports[p]
+		if !host && strings.HasPrefix(p, "net/") {
+			why, host = hostImports["net"], true
+		}
+		if host && underAny(rel, sansIOPackages) {
+			out = append(out, fmt.Sprintf("%s imports %s, but it is sans-I/O: %s", rel, p, why))
 			continue
 		}
 		for _, rule := range importRules {
