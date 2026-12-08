@@ -101,6 +101,21 @@ func TestMissingRootIsASetupError(t *testing.T) {
 	}
 }
 
+// TestNestedCheckoutIsSkipped pins the worktree case: a checkout living under
+// a root carries its own copy of the documents, and those copies are not
+// claims this tree makes.
+func TestNestedCheckoutIsSkipped(t *testing.T) {
+	root := seed(t, map[string]string{
+		".claude/worktrees/w/docs/verification.md": "# 中文\n",
+	})
+	if err := os.WriteFile(filepath.Join(root, ".claude/worktrees/w/.git"), []byte("gitdir: elsewhere\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(root); err != nil {
+		t.Fatalf("nested checkout: %v", err)
+	}
+}
+
 func TestMissingFileNameFails(t *testing.T) {
 	root := seed(t, map[string]string{
 		"docs/a.md":             "The seam is `capture_windows.go`.\n",

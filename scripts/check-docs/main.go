@@ -122,6 +122,12 @@ func markdownFiles(root string) ([]string, error) {
 				if strings.HasPrefix(d.Name(), ".") && path != p {
 					return filepath.SkipDir
 				}
+				// A nested checkout (a git worktree or clone inside the
+				// tree) carries its own copy of the documents; its files
+				// are not claims this tree makes.
+				if _, err := os.Stat(filepath.Join(path, ".git")); err == nil {
+					return filepath.SkipDir
+				}
 				return nil
 			}
 			if !strings.HasSuffix(strings.ToLower(path), ".md") {
