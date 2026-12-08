@@ -673,6 +673,22 @@ func (e *Engine) failPlan(err error) {
 	e.fail(ErrSessionOpen, err.Error())
 }
 
+// targetUnavailable reports whether a refused plan only says the receiver is
+// not reachable right now, as opposed to a guard that needs the user or a
+// structural refusal. A wait for one of these must not spend the automatic
+// reconnect ladder.
+func targetUnavailable(err error) bool {
+	var pe *planError
+	if !errors.As(err, &pe) {
+		return false
+	}
+	switch pe.key {
+	case ErrStereoMembersOffline, ErrComboMemberOffline:
+		return true
+	}
+	return false
+}
+
 // ptpFeatureBit is the receiver feature that advertises PTP support.
 const ptpFeatureBit = 1 << 41
 

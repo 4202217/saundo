@@ -65,7 +65,7 @@
   the Local chip and no switch or expander (`receivers_page.go:217-230,335-336`),
   and never listed in the flyout. The engine refuses to connect it
   (`plan.go:447-454`), the launch auto-connect skips it
-  (`engine.go:1880-1886`), and the sender stops a session whose socket local
+  (`autoconnect.go:221-223`), and the sender stops a session whose socket local
   and peer addresses match (`sender.go:860-864`). A sender and its own
   receiver would share one audio path and loop.
 - Connect paths by auth kind: HAP transient (fixed PIN `3939`, stops at M4),
@@ -74,14 +74,23 @@
   (`AppleTV3,x` → FairPlay message, never a silent session).
 - Stored-credential reconnect: pair-setup skipped, pair-verify only.
 - Disconnect sends TEARDOWN; auto-reconnect backs off 1s/2s/5s/10s/15s, five
-  failed connect attempts, then `Stopped after {count} reconnect attempts.` (`engine.go:248-251`,
-  budget at `:218-219`, `planReconnect` at `:1241-1255`, give-up message at
-  `:1243-1244`). A key absent from the list is retried every 5 s without
-  consuming the budget; a receiver that merely goes offline keeps its cached
-  endpoint and each attempt counts. A user connect resets the budget
+  failed connect attempts, then `Stopped after {count} reconnect attempts.` (`engine.go:138-141`,
+  budget at `lifecycle.go:13`, `planReconnect` at `reconnect.go:13-21`, give-up message at
+  `reconnect.go:19`). A key absent from the list is retried every 5 s without
+  consuming the budget, and so is a stereo pair whose members are offline; a
+  single receiver that merely goes offline keeps its cached endpoint and each
+  attempt counts. A user connect resets the budget
   (`connectResolved`, `cohort.go:626-629`), so Retry, Reconnect, and the tray's
   Retry connection start a fresh 1/2/5/10/15 s cycle after a give-up
   (`TestUserRetryAfterGiveUpResumesReconnect`).
+- System resume: a sleep kills the connection without a close event, so a
+  half-open transport would stream into the void forever and never arm a
+  reconnect. The app forwards the system wake to the engine, which closes the
+  session and restarts the retry ladder (`resume.go:6-43`); an offline pair
+  then waits at the steady 5 s poll without spending the ladder
+  (`reconnect.go:93-106`). `TestSystemResumeRebuildsALiveSession`,
+  `TestSystemResumeRestartsAStoppedRetry`,
+  `TestOfflinePairRefusalKeepsTheRetryAlive`.
 - Takeover is terminal: a clean control close during streaming stops the
   reconnect (`engine.go:1511-1529`; `sender.go:906`), the status reads
   Taken over by another device, and the active row offers Reconnect

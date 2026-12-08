@@ -163,6 +163,23 @@ func (l *lifecycle) cancelRetry() {
 	l.reconnectNum = 0
 }
 
+// resumeRetry starts the ladder over and asks for the first attempt at once:
+// a retry armed before the machine slept targets a network that no longer
+// exists, and after a resume discovery can take far longer than the ladder.
+func (l *lifecycle) resumeRetry(now time.Time) {
+	l.reconnectNum = 0
+	l.reconnectWanted = true
+	l.reconnectAt = now
+}
+
+// waitForTarget re-arms a retry that only waits for the target to become
+// reachable, without spending a ladder step: a receiver that re-announces a
+// minute after a resume must not find the automatic budget spent.
+func (l *lifecycle) waitForTarget(now time.Time) {
+	l.reconnectWanted = true
+	l.reconnectAt = now.Add(reconnectStaleDelay)
+}
+
 func (l *lifecycle) mayAutoRetry(stopping, enabled, hasSelection bool) bool {
 	return !l.userDisconnect && !stopping && !l.takenOver && enabled && hasSelection
 }

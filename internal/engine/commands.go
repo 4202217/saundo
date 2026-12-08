@@ -41,6 +41,8 @@ const (
 	// standalone rows with their own settings.
 	cmdUnlinkCombo
 	cmdSwapComboSides
+	// the machine woke from sleep; the session's sockets did not.
+	cmdResume
 )
 
 type command struct {

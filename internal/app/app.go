@@ -293,30 +293,7 @@ func Run() error {
 	a.showNowPlayingPanel.Store(a.cfg.ShowNowPlayingPanel)
 
 	a.eng = engine.NewWithReceivers(a.sets, credsStore, recvStore, a.log, a.onEngineChange)
-
-	mygo.App.OnSecondInstance(func(_ []string, _ string) { a.showWindow() })
-	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
-		a.quitting = true
-		if a.latencyTimer != nil {
-			a.latencyTimer.Stop()
-		}
-		if a.latencyHoldTimer != nil {
-			a.latencyHoldTimer.Stop()
-		}
-		a.power.stop()
-		a.eng.Stop()
-	})
-	// Windows leaves a tray icon behind after its app until the pointer
-	// passes over it.
-	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
-		if a.tray != nil {
-			a.tray.Destroy()
-		}
-	})
-	mygo.App.OnWindowAllClosed(func() {})
-	mygo.App.OnLocaleChanged(func(string) { a.onLocaleChanged() })
-	mygo.App.OnQuit(func() { close(a.quit) })
-	mygo.App.WhenReady(a.ready)
+	a.registerEvents()
 	return mygo.App.Run()
 }
 

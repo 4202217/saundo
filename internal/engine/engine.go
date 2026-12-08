@@ -4,7 +4,6 @@
 package engine
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -260,6 +259,7 @@ type Engine struct {
 	captureRetryAt       time.Time
 	captureRetryNum      int
 	lastMissingLogAt     time.Time
+	lastOfflineLogAt     time.Time
 	settingsDirtyAt      time.Time
 	settingsErrorLogged  string
 	idle                 idlePhase
@@ -911,6 +911,8 @@ func (e *Engine) handleCommand(cmd command) {
 		}
 		e.markSettingsDirty()
 		e.publish()
+	case cmdResume:
+		e.onSystemResume()
 	case cmdLamp:
 		preset := lamp.Normalize(cmd.text)
 		if preset != cmd.text {
@@ -963,85 +965,6 @@ func (e *Engine) handleCommand(cmd command) {
 	case cmdLinkReceivers, cmdUpdateCombo, cmdUnlinkCombo, cmdSwapComboSides:
 		e.dispatchCombo(cmd)
 	}
-}
-
-func (e *Engine) planReconnect() {
-	delay, scheduled := e.life.planRetry(e.now())
-	if scheduled {
-		e.logf("reconnect scheduled in %s (attempt %d)", delay, e.life.reconnectNum)
-	} else {
-		e.fail(ErrReconnectStopped, fmt.Sprint(e.life.reconnectNum))
-		e.logf("giving up after %d reconnect attempts", e.life.reconnectNum)
-	}
-	e.publish()
-}
-
-func (e *Engine) reconnectPendingOff() {
-	e.life.cancelRetry()
-	e.publish()
-}
-
-// armReconnect schedules the next automatic retry when the gate allows one
-// and none is pending. The zero retry time is the once guard: a retry that is
-// already armed is consumed by its own due tick.
-func (e *Engine) armReconnect() {
-	if e.reconnectShouldRetry() && e.life.reconnectAt.IsZero() {
-		e.planReconnect()
-	}
-}
-
-func (e *Engine) attemptReconnect() {
-	if e.life.retryDue(e.tr != nil && e.tr.Active(), e.now()) == retryPushOut {
-		return
-	}
-	keys := e.pruneWanted(e.life.wantedKeys)
-	if len(keys) == 0 {
-		// The wait is indefinite by design; the log line is not. Throttle it
-		// so a device that never returns logs once a minute, not every 5 s.
-		e.life.reconnectAt = e.now().Add(5 * time.Second)
-		if e.lastMissingLogAt.IsZero() || e.now().Sub(e.lastMissingLogAt) >= time.Minute {
-			e.lastMissingLogAt = e.now()
-			e.logf("reconnect: device %s not discovered yet", e.selectedID)
-		}
-		return
-	}
-	e.lastMissingLogAt = time.Time{}
-	// A target that no longer passes a command guard (local, FairPlay, a
-	// stereo member gone, a moved endpoint) is a synchronous refusal: surface
-	// it, keep the wanted set, and let the backoff try again.
-	if key, err := e.validateWanted(keys); err != nil {
-		if errors.Is(err, errAwaitInput) {
-			// The prompt is already set. Waiting for the user is not a
-			// failure; the retry resumes when the user acts.
-			e.logf("reconnect: %s needs the user's input; waiting", key)
-			e.publish()
-			return
-		}
-		e.failPlan(err)
-		e.logf("reconnect: %s refused: %v", key, err)
-		e.armReconnect()
-		e.publish()
-		return
-	}
-	e.clearPasswordPrompt()
-	e.life.setWanted(keys)
-	e.life.attemptStarted()
-	plan, err := e.buildPlan(keys)
-	if err != nil {
-		// A guard or clock conflict is deterministic; rebuilding the same
-		// plan cannot succeed. Surface it and re-arm the backoff rather than
-		// stopping the retry loop.
-		e.failPlan(err)
-		e.logf("reconnect: plan refused: %v", err)
-		e.armReconnect()
-		e.publish()
-		return
-	}
-	e.startPlan(plan, false)
-}
-
-func (e *Engine) reconnectShouldRetry() bool {
-	return e.life.mayAutoRetry(e.stopping, e.setsValue.Reconnect, e.selectedID != "")
 }
 
 // prepareLampImage renders the selected template on the engine goroutine, so
