@@ -11,7 +11,17 @@ func (a *App) registerEvents() {
 	// into the void forever. Hand it the wake explicitly.
 	mygo.Power.OnResume(a.eng.Resumed)
 
-	mygo.App.OnSecondInstance(func(_ []string, _ string) { a.showWindow() })
+	// A later instance's command line lands here. --quit is how the build
+	// script asks the running app to quit cleanly: the session gets its
+	// TEARDOWN and the state is saved, where a force kill leaves the
+	// receivers holding a dead session. Any other launch shows the window.
+	mygo.App.OnSecondInstance(func(args []string, _ string) {
+		if containsArg(args, "--quit") {
+			mygo.App.Quit()
+			return
+		}
+		a.showWindow()
+	})
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
 		a.quitting = true
 		if a.latencyTimer != nil {

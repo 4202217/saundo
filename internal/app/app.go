@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"hash/fnv"
 	"image"
-	"os"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -202,6 +201,13 @@ func Run() error {
 	}
 	migrateLegacyData()
 	if !mygo.App.RequestSingleInstanceLock() {
+		return nil
+	}
+	// --quit asks a running instance to quit: a later instance handed the flag
+	// over above and returned, while the first treats it in its
+	// OnSecondInstance handler. This instance is the first, so there is
+	// nothing to ask and it must not start.
+	if hasArg("--quit") {
 		return nil
 	}
 	mygo.App.SetName("saundo")
@@ -669,15 +675,6 @@ func (a *App) switchNowMedia() {
 	a.refreshNowArtwork()
 	a.refreshNowAppIcon()
 	a.updateUI(func() {})
-}
-
-func hasArg(name string) bool {
-	for _, arg := range os.Args[1:] {
-		if arg == name {
-			return true
-		}
-	}
-	return false
 }
 
 // updateUI runs fn on the main thread and redraws both windows. The settings

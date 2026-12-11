@@ -7,7 +7,7 @@
 # must stay at or below 800 code lines. Generated files and _test.go files are
 # exempt.
 internal/engine/engine.go	1503
-internal/app/app.go	956
+internal/app/app.go	950
 internal/app/settings_window.go	885
 internal/airplay/sender/sender.go	746
 internal/airplay/sender/rtsp.go	745

@@ -1975,3 +1975,22 @@ members; the software combo never opened. The wait for the first discovery
 answer is the predicted cost. Evidence in `%APPDATA%\saundo\saundo.log`. Not
 run: the mid-session switch and the Switch row label on real hardware, which need
 a pair created in the Home app while a combo session is live.
+
+## 2026-12-11 — a force kill can lock the pair out of pairing for minutes
+
+A build restarted the app with `taskkill //F` while the session sat
+idle-suspended. The next launch's transient pair-setup was refused on both
+members with `Pairing PIN was not accepted (error 2)` (TLV error 2), five
+ladder attempts over 40 s, then giving up. Ping and TCP 7000 answered on both
+throughout; credentials.dat decrypted and held no HomePod keys, because
+HomePod pairs transiently per session. A start after the last refusal
+connected and reached streaming in 2 s with nothing else changed, so the
+refusal is the old session's state expiring on the receiver, not the network.
+The remedy is at the source: scripts/build.sh now asks the running app to
+quit (`--quit` over the single-instance channel) so the session gets its
+TEARDOWN, with the force kill kept as the fallback. Measured at 22:47 the
+same day: the app exited 0.25 s after the request, logged `session stopped`
+on both members, and a plain relaunch reached streaming 2 s after start.
+Not run: a deliberate force-kill wedge on a second pair, and the installer
+build (only `build-fast` ran on this change).
+

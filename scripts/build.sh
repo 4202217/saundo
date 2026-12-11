@@ -101,6 +101,20 @@ Darwin)
 
 	# A fresh worktree has no bin/; the copy below needs it.
 	mkdir -p bin
+
+	# Ask the running app to quit first: it tears the session down and saves
+	# its state, where a force kill leaves the receivers holding a dead
+	# session and the next launch's pairing can be refused for minutes. The
+	# helper hands --quit to the running instance through the single-instance
+	# channel and exits; an app that predates the flag, or one that will not
+	# go, still gets the force kill below.
+	if [ -x bin/saundo.exe ]; then
+		./bin/saundo.exe --quit >/dev/null 2>&1 || true
+		for _ in $(seq 1 20); do
+			tasklist //FI "IMAGENAME eq saundo.exe" 2>/dev/null | grep -qi "saundo.exe" || break
+			sleep 0.25
+		done
+	fi
 	taskkill //F //IM saundo.exe >/dev/null 2>&1
 
 	copied=0
