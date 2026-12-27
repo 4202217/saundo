@@ -190,3 +190,79 @@ func TestLongIdlePendingKeepsAReachableTargetPlaying(t *testing.T) {
 		t.Fatalf("sessions = %d, want no rebuild while a target is offline", h.sessions)
 	}
 }
+
+// TestSilentIdleRebuildsBeforeTheNextAudibleBlock pins the proactive side:
+// the session is rebuilt while the source is still silent, so the first
+// audible block after a long pause never pays the connect. The rebuild
+// repeats at the next threshold, because a fresh session that stays silent
+// ages like any other.
+func TestSilentIdleRebuildsBeforeTheNextAudibleBlock(t *testing.T) {
+	h := newHarness(t)
+	h.e.setDevices([]device.Device{onlineDevice()})
+	h.connect()
+	h.launch()
+	h.fake.pushing = false // the suspended idle the rebuild refreshes
+	h.e.silence.lastLoud.Store(h.now.UnixNano())
+	if h.sessions != 1 {
+		t.Fatalf("sessions = %d, want 1", h.sessions)
+	}
+
+	h.advance(longIdleRebuildAfter + time.Second)
+	if !h.e.rebuildAfterLongIdle() {
+		t.Fatal("a silent stretch past the threshold did not rebuild")
+	}
+	if h.sessions != 2 {
+		t.Fatalf("sessions = %d, want the silent rebuild", h.sessions)
+	}
+
+	// The fresh session reaches streaming, then stays silent.
+	h.launch()
+	h.fake.pushing = false
+
+	// The fresh session's clock starts at the rebuild: no early repeat.
+	h.advance(longIdleRebuildAfter - time.Minute)
+	if h.e.rebuildAfterLongIdle() {
+		t.Fatal("the fresh session rebuilt before the next threshold")
+	}
+	h.advance(2 * time.Minute)
+	if !h.e.rebuildAfterLongIdle() {
+		t.Fatal("the next threshold did not rebuild")
+	}
+	if h.sessions != 3 {
+		t.Fatalf("sessions = %d, want the second silent rebuild", h.sessions)
+	}
+}
+
+// TestSilentIdleRebuildWaitsForAnOfflineTarget pins the pending path: with no
+// audible block to trigger the resume rebuild, an offline target still gets
+// the rebuild on the first return.
+func TestSilentIdleRebuildWaitsForAnOfflineTarget(t *testing.T) {
+	h := newHarness(t)
+	h.e.setDevices([]device.Device{onlineDevice()})
+	h.connect()
+	h.launch()
+	h.fake.pushing = false
+	h.e.silence.lastLoud.Store(h.now.UnixNano())
+
+	offline := onlineDevice()
+	offline.Online = false
+	h.e.setDevices([]device.Device{offline})
+	h.advance(longIdleRebuildAfter + time.Second)
+	if h.e.rebuildAfterLongIdle() {
+		t.Fatal("the session rebuilt with its target offline")
+	}
+	if h.sessions != 1 {
+		t.Fatalf("sessions = %d, want the live session kept", h.sessions)
+	}
+	if !h.e.longIdlePending {
+		t.Fatal("the silent rebuild was not kept pending")
+	}
+
+	h.e.setDevices([]device.Device{onlineDevice()})
+	if !h.e.rebuildAfterLongIdle() {
+		t.Fatal("the pending silent rebuild did not fire after the target returned")
+	}
+	if h.sessions != 2 {
+		t.Fatalf("sessions = %d, want the pending rebuild", h.sessions)
+	}
+}

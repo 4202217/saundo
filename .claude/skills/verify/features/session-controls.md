@@ -121,10 +121,15 @@ on the settings About page.
   ALAC silence frame (`internal/airplay/alac/encoder.go`
   `EncodeCompactSilence`). An AirPlay 1 receiver cannot suspend and keeps the
   continuous silence stream (`audio idle: the receiver keeps the continuous
-  silence stream`). After 30 minutes of source silence the first sound
-  rebuilds the whole session instead (`source audible after ...` and
-  `long idle ...: rebuilding the session on resume`); a rebuild whose target
-  is unreachable stays pending until it returns.
+  silence stream`). After 30 minutes of source silence the engine rebuilds the
+  whole session while it is still silent, and repeats at each further
+  threshold (`long idle ...: rebuilding the session while silent`), so the
+  first sound does not pay the connect; a gap that grew while the engine was
+  not ticking still rebuilds on the first sound (`source audible after ...`
+  and `long idle ...: rebuilding the session on resume`), and a rebuild whose
+  target is unreachable stays pending until it returns
+  (`TestSilentIdleRebuildsBeforeTheNextAudibleBlock`,
+  `TestSilentIdleRebuildWaitsForAnOfflineTarget`).
 - Streaming clock diagnostic: while a session streams, the engine logs one
   `clock: <member>` line per member every 30 s — PTP offset, readiness,
   cushion frames, correction ppm, media frames, capture fps, underruns —

@@ -32,6 +32,9 @@ type lifecycle struct {
 
 	reconnectWanted bool
 	reconnectAt     time.Time
+	// silentRebuildAt is when a refused proactive long-idle rebuild may run
+	// again; the silent path otherwise repeats at the long-idle threshold.
+	silentRebuildAt time.Time
 	// reconnectNum is how many ladder steps the current cycle consumed.
 	reconnectNum int
 	// reconnectCount is how many automatic retries the current target has
@@ -77,6 +80,14 @@ func (l *lifecycle) freshAttempt(keys ...string) {
 func (l *lifecycle) userRebuild() {
 	l.userDisconnect = false
 	l.connectAuto = false
+}
+
+// autoRebuild marks a rebuild the engine started on its own, with no user
+// action and no new audible block. It is not a user connect, so the standby
+// dark clock keeps its baseline instead of restarting.
+func (l *lifecycle) autoRebuild() {
+	l.userDisconnect = false
+	l.connectAuto = true
 }
 
 func (l *lifecycle) userCancel() {
