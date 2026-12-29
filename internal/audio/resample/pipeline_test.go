@@ -158,6 +158,42 @@ func TestPipelineFallsBackToSincBeyondTheSlipLimit(t *testing.T) {
 	}
 }
 
+// TestPipelineFallbackFadeCoversTheFirstSincBlock pins the seam after a
+// direct-to-sinc fallback: the 5 ms fade must smooth the first block the sinc
+// path produces, not the already-continuous direct block that triggered it.
+func TestPipelineFallbackFadeCoversTheFirstSincBlock(t *testing.T) {
+	p := NewPipeline(44100)
+	p.SetRate(44100 * (1 + 500e-6))
+	src := constantSource(44100*8, 10000, -10000)
+	out := make([]int16, 352*2)
+	fallbackAt := -1
+	for block := 0; block < 2000; block++ {
+		if got := p.Resample(out, src.pull); got != 352 {
+			t.Fatalf("block %d produced %d", block, got)
+		}
+		if p.direct == nil {
+			fallbackAt = block
+			break
+		}
+	}
+	if fallbackAt < 0 {
+		t.Fatal("the pipeline never fell back to sinc")
+	}
+	if last := out[351*2]; last != 10000 {
+		t.Fatalf("last direct sample = %d, want 10000", last)
+	}
+	silence := constantSource(44100*2, 0, 0)
+	if got := p.Resample(out, silence.pull); got != 352 {
+		t.Fatalf("first sinc block produced %d", got)
+	}
+	if out[0] < 9900 || out[2] < 9000 {
+		t.Fatalf("first sinc block starts (%d, %d), want a fade from the previous 10000", out[0], out[2])
+	}
+	if out[pipelineFadeFrames*2] != 0 {
+		t.Fatalf("frame after the fade = %d, want 0", out[pipelineFadeFrames*2])
+	}
+}
+
 func TestPipelineSelectsSincFor48k(t *testing.T) {
 	p := NewPipeline(48000)
 	p.SetRate(48000)

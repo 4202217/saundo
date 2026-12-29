@@ -160,7 +160,7 @@ func buildSincTable(inputRate int) []float64 {
 	}
 	table := make([]float64, (sincPhases+1)*sincTaps)
 	for p := 0; p <= sincPhases; p++ {
-		frac := float64(p%sincPhases) / float64(sincPhases)
+		frac := float64(p) / float64(sincPhases)
 		row := table[p*sincTaps : (p+1)*sincTaps]
 		var sum float64
 		for k := 0; k < sincTaps; k++ {

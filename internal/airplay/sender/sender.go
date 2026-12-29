@@ -736,6 +736,7 @@ func (s *Sender) Stop() {
 		return
 	}
 	s.stopTimers()
+	s.replaceResampler(nil)
 	if s.rtspConnected && (s.rtspSession != "" || s.airplay2) {
 		var extra []header
 		if s.rtspSession != "" {
@@ -748,9 +749,7 @@ func (s *Sender) Stop() {
 	s.rtspConnected = false
 	s.releaseSockets()
 	s.resetStartState()
-	for i := range s.backlog {
-		s.backlog[i] = nil
-	}
+	clear(s.backlog)
 	for i := range s.backlogSeq {
 		s.backlogSeq[i] = -1
 	}

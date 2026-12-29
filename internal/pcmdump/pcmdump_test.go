@@ -8,6 +8,33 @@ import (
 	"testing"
 )
 
+// TestOpenDoesNotOverwriteAPriorCapture pins the restart case: the sequence
+// restarts with the process, so Open must skip a name an earlier run left on
+// disk instead of truncating that capture.
+func TestOpenDoesNotOverwriteAPriorCapture(t *testing.T) {
+	dir := t.TempDir()
+	prefix := filepath.Join(dir, "pcm")
+	t.Setenv("SAUNDO_PCM_DUMP", prefix)
+	old := filepath.Join(dir, "pcm.1.in.raw")
+	if err := os.WriteFile(old, []byte{1, 2, 3, 4}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sequence.Store(0)
+	d := Open(48000, 44100, "sinc")
+	if d == nil {
+		t.Fatal("Open returned nil")
+	}
+	d.Close()
+	kept, err := os.ReadFile(old)
+	if err != nil || len(kept) != 4 {
+		t.Fatalf("prior capture = %v, %v; want its four bytes intact", kept, err)
+	}
+	matches, err := filepath.Glob(prefix + ".*.in.raw")
+	if err != nil || len(matches) != 2 {
+		t.Fatalf("input files = %v, %v; want the prior and a new one", matches, err)
+	}
+}
+
 func TestOpenIsNilWithoutEnv(t *testing.T) {
 	t.Setenv("SAUNDO_PCM_DUMP", "")
 	if d := Open(48000, 44100, "sinc"); d != nil {

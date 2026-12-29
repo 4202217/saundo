@@ -80,6 +80,13 @@ func (p *Pipeline) SetInputRate(rate int) {
 	p.inputRate = rate
 	p.rate = float64(rate)
 	p.selectPath()
+	// A dump records one input rate. Close it so the next block opens a fresh
+	// capture at the new rate instead of appending mixed rates to one file.
+	if p.dump != nil {
+		p.dump.Close()
+		p.dump = nil
+		p.dumpChecked = false
+	}
 }
 
 // SetRate applies the measured source rate. The direct path turns it into a
@@ -136,6 +143,7 @@ func (p *Pipeline) Resample(dst []int16, pull func([]int16) int) int {
 		pull = p.dump.WrapInput(pull)
 	}
 	produced := 0
+	fellBack := false
 	if p.direct != nil {
 		produced = p.direct.Resample(dst, pull)
 		p.slipIns, p.slipDel = p.direct.inserts, p.direct.deletes
@@ -146,12 +154,17 @@ func (p *Pipeline) Resample(dst []int16, pull func([]int16) int) int {
 			p.sinc.SetRate(p.rate)
 			p.sinc.seed(seed)
 			p.fallbacked = true
-			p.startFade()
+			// The fade belongs to the seam the sinc path opens, so arm it
+			// after this block's smoothing and let the next block take it.
+			fellBack = true
 		}
 	} else {
 		produced = p.sinc.Resample(dst, pull)
 	}
 	p.smooth(dst, produced, want)
+	if fellBack && produced >= want {
+		p.startFade()
+	}
 	if p.dump != nil {
 		p.dump.WriteOutput(dst[:want*2])
 		p.dump.Update(p.mode(), p.fallbacked, p.slipIns, p.slipDel)

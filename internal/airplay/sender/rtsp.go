@@ -718,7 +718,7 @@ func (s *Sender) beginPlayback(epoch time.Time) {
 	s.startTs = ntp2ts(ntpAt(epoch), raopRate)
 	s.framesSent = 0
 	s.firstAudio = true
-	s.resampler = resample.NewPipeline(s.inputRate)
+	s.replaceResampler(resample.NewPipeline(s.inputRate))
 	s.setState(StateStreaming)
 	s.timeout.disarm()
 	s.ptpWaitUntil = time.Time{}

@@ -68,6 +68,34 @@ func TestChannelMixAtRaopRate(t *testing.T) {
 	}
 }
 
+// TestChannelMixCoversTheConcealmentTail pins the short-fill path: the
+// pipeline writes a decay tail past the real frames, and the channel map must
+// cover the whole packet the encoder receives, not only the real frames.
+func TestChannelMixCoversTheConcealmentTail(t *testing.T) {
+	s := New(&audioRecordIO{}, Events{}, nil)
+	s.SetInputFormat(44100)
+	s.ring = ring.New(1408 * channels)
+	samples := make([]int16, 100*channels)
+	for i := 0; i < 100; i++ {
+		samples[i*2] = 900
+		samples[i*2+1] = -300
+	}
+	s.ring.Push(samples)
+	s.SetChannel(ChannelLeft)
+	dst := make([]int16, framesPerPacket*channels)
+	if n := s.fillFrames(dst); n != 100 {
+		t.Fatalf("fillFrames = %d, want 100 real frames", n)
+	}
+	if dst[100*2] <= 0 {
+		t.Fatalf("first concealment frame = (%d, %d), want the left channel's decay", dst[100*2], dst[100*2+1])
+	}
+	for i := 0; i < framesPerPacket; i++ {
+		if dst[i*2] != dst[i*2+1] {
+			t.Fatalf("frame %d = (%d, %d), want both slots equal under ChannelLeft", i, dst[i*2], dst[i*2+1])
+		}
+	}
+}
+
 func TestParseChannelModeDefaultsStereo(t *testing.T) {
 	cases := map[string]ChannelMode{
 		"":         ChannelStereo,

@@ -48,6 +48,9 @@ func (r *Linear) SetInputRate(rate int) {
 // InputRate reports the configured source rate.
 func (r *Linear) InputRate() int { return r.inputRate }
 
+// Close releases nothing: the linear baseline holds no external resources.
+func (r *Linear) Close() {}
+
 // SetRate applies a measured source rate without resetting the interpolation.
 // A rate correction is a small step change on the same stream: resetting the
 // phase or dropping the staging would itself put an audible seam into the

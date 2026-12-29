@@ -13,6 +13,9 @@ type Resampler interface {
 	SetRate(rate float64)
 	Resample(dst []int16, pull func([]int16) int) int
 	StagedFrames() int
+	// Close releases resources the implementation holds, such as an active
+	// PCM dump. It is idempotent.
+	Close()
 }
 
 // topUp pulls into in until it holds at least need stereo frames or pull has

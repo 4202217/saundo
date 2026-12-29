@@ -10,7 +10,9 @@ package pcmdump
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -60,15 +62,32 @@ func Open(inputRate, outputRate int, mode string) *Dump {
 	if dir := filepath.Dir(prefix); dir != "." {
 		_ = os.MkdirAll(dir, 0o755)
 	}
-	base := fmt.Sprintf("%s.%d", prefix, sequence.Add(1))
-	inFile, err := os.OpenFile(base+".in.raw", os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
-	if err != nil {
-		return nil
-	}
-	outFile, err := os.OpenFile(base+".out.raw", os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
-	if err != nil {
-		_ = inFile.Close()
-		return nil
+	// The index restarts with each process, so skip any name a prior run left
+	// behind instead of truncating that capture.
+	base, inFile, outFile := "", (*os.File)(nil), (*os.File)(nil)
+	for {
+		candidate := fmt.Sprintf("%s.%d", prefix, sequence.Add(1))
+		if fileTaken(candidate+".in.raw") || fileTaken(candidate+".out.raw") || fileTaken(candidate+".json") {
+			continue
+		}
+		in, err := os.OpenFile(candidate+".in.raw", os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o644)
+		if err != nil {
+			if errors.Is(err, fs.ErrExist) {
+				continue
+			}
+			return nil
+		}
+		out, err := os.OpenFile(candidate+".out.raw", os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o644)
+		if err != nil {
+			_ = in.Close()
+			_ = os.Remove(candidate + ".in.raw")
+			if errors.Is(err, fs.ErrExist) {
+				continue
+			}
+			return nil
+		}
+		base, inFile, outFile = candidate, in, out
+		break
 	}
 	d := &Dump{
 		inFile:   inFile,
@@ -88,6 +107,11 @@ func Open(inputRate, outputRate int, mode string) *Dump {
 	d.writeMeta()
 	runtime.SetFinalizer(d, (*Dump).Close)
 	return d
+}
+
+func fileTaken(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 // Close writes a final metadata snapshot and releases the raw files. It is

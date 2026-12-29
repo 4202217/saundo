@@ -9,7 +9,7 @@
 internal/engine/engine.go	1503
 internal/app/app.go	950
 internal/app/settings_window.go	885
-internal/airplay/sender/sender.go	746
+internal/airplay/sender/sender.go	745
 internal/airplay/sender/rtsp.go	745
 internal/capture/capture_darwin.go	697
 internal/app/flyout.go	442

@@ -117,7 +117,7 @@ func (s *Sender) applyPause(paused bool) {
 	}
 	now := s.now()
 	s.framesSent = s.elapsedFrames(now)
-	s.resampler = resample.NewPipeline(s.inputRate)
+	s.replaceResampler(resample.NewPipeline(s.inputRate))
 	if s.ring != nil {
 		frames := int(float64(s.inputRate) * DefaultStartCushion.Seconds())
 		s.ring.KeepNewest(frames * channels)
@@ -285,6 +285,15 @@ func (s *Sender) sendAudioPacket() {
 	s.framesSent += framesPerPacket
 }
 
+// replaceResampler installs a fresh pipeline and closes the one it replaces,
+// so an active PCM dump writes its final metadata and releases its files.
+func (s *Sender) replaceResampler(r resample.Resampler) {
+	if s.resampler != nil {
+		s.resampler.Close()
+	}
+	s.resampler = r
+}
+
 func (s *Sender) fillFrames(dst []int16) int {
 	if s.ring == nil {
 		clear(dst)
@@ -301,7 +310,9 @@ func (s *Sender) fillFrames(dst []int16) int {
 	cushion := s.resampler.StagedFrames() + s.ring.Available()/channels
 	target := int(float64(s.inputRate) * DefaultStartCushion.Seconds())
 	s.media.steerCushion(s.now(), cushion, target)
-	applyChannel(dst, frames, s.channel)
+	// The map covers the whole packet: a short fill leaves the pipeline's
+	// concealment tail past the real frames, and the encoder sends all of it.
+	applyChannel(dst, len(dst)/2, s.channel)
 	return frames
 }
 

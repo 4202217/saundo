@@ -116,6 +116,52 @@ func TestSincRejectsTonesAboveOutputNyquist(t *testing.T) {
 	}
 }
 
+// TestSincPhaseTableCoversOne pins the last phase row. A 32 kHz input steps
+// by 320/441, so positions whose fractional part is 440/441 interpolate
+// between phase 255/256 and the final table row; that row must be phase 1.0,
+// not a repeat of phase 0. A linear ramp keeps its shape through any properly
+// centered kernel, so the wrong row shows as a timing error.
+func TestSincPhaseTableCoversOne(t *testing.T) {
+	const inRate = 32000
+	const frames = 4000
+	const slope = 8
+	src := make([]int16, frames*2)
+	for i := 0; i < frames; i++ {
+		v := int16(i * slope)
+		src[i*2], src[i*2+1] = v, v
+	}
+	next := 0
+	pull := func(dst []int16) int {
+		n := copy(dst, src[next:])
+		next += n
+		return n
+	}
+	r := NewSinc(inRate)
+	out := make([]int16, 352*2)
+	step := float64(inRate) / RaopRate
+	pos := 0.0
+	checked := 0
+	for block := 0; block < 6; block++ {
+		n := r.Resample(out, pull)
+		for i := 0; i < n; i++ {
+			if checked >= 200 { // skip the startup pre-history
+				want := pos * slope
+				if diff := math.Abs(float64(out[i*2]) - want); diff > 1.5 {
+					t.Fatalf("output frame %d at position %.4f = %d, want about %.1f", checked, pos, out[i*2], want)
+				}
+			}
+			checked++
+			pos += step
+		}
+		if n < 352 {
+			break
+		}
+	}
+	if checked < 1000 {
+		t.Fatalf("checked %d output frames, want at least 1000", checked)
+	}
+}
+
 func TestSincRateChangesConsumption(t *testing.T) {
 	produced := func(rate float64) int {
 		const nominal = 48000.0
