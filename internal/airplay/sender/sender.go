@@ -367,7 +367,7 @@ type Sender struct {
 
 	ring      *ring.Buffer
 	inputRate int
-	resampler *resample.Linear
+	resampler resample.Resampler
 
 	backlog    [][]byte
 	backlogSeq []int32
@@ -443,7 +443,7 @@ func New(io raopio.IO, events Events, log Logger) *Sender {
 		backlog:    make([][]byte, backlogSize),
 		backlogSeq: make([]int32, backlogSize),
 	}
-	s.resampler = resample.NewLinear(s.inputRate)
+	s.resampler = resample.NewPipeline(s.inputRate)
 	for i := range s.backlogSeq {
 		s.backlogSeq[i] = -1
 	}
@@ -670,7 +670,7 @@ func (s *Sender) Start(host string, port uint16, name string) {
 	s.firstAudio = true
 	s.resetSessionCounters()
 	if s.resampler == nil {
-		s.resampler = resample.NewLinear(s.inputRate)
+		s.resampler = resample.NewPipeline(s.inputRate)
 	} else {
 		s.resampler.SetInputRate(s.inputRate)
 	}

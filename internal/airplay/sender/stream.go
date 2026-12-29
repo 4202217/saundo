@@ -117,7 +117,7 @@ func (s *Sender) applyPause(paused bool) {
 	}
 	now := s.now()
 	s.framesSent = s.elapsedFrames(now)
-	s.resampler = resample.NewLinear(s.inputRate)
+	s.resampler = resample.NewPipeline(s.inputRate)
 	if s.ring != nil {
 		frames := int(float64(s.inputRate) * DefaultStartCushion.Seconds())
 		s.ring.KeepNewest(frames * channels)
@@ -291,7 +291,7 @@ func (s *Sender) fillFrames(dst []int16) int {
 		return 0
 	}
 	if s.resampler == nil {
-		s.resampler = resample.NewLinear(s.inputRate)
+		s.resampler = resample.NewPipeline(s.inputRate)
 	}
 	s.resampler.SetRate(s.media.contentRate(float64(s.inputRate)))
 	frames := s.resampler.Resample(dst, s.ring.Pop)

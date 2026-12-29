@@ -1,5 +1,8 @@
 // Package resample converts interleaved stereo int16 frames from the capture
-// device rate to the RAOP rate with linear interpolation.
+// device rate to the RAOP rate: a bit-exact direct path with frame slips when
+// the capture is already 44.1 kHz, a windowed-sinc resampler otherwise, and
+// stream-boundary smoothing in the pipeline. Linear holds the original
+// interpolation used as a comparison baseline.
 package resample
 
 // RaopRate is the fixed AirPlay realtime sample rate.

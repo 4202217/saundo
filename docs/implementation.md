@@ -109,7 +109,8 @@ flyout cannot move the preview away from the top display.
 | `internal/darwin` | The macOS FFI layer, pure Go through purego: the Objective-C bridge (`objc.go`), the login-Keychain SecItem calls (`keychain.go`), Core Audio bindings (`coreaudio.go`), and LaunchServices app identity (`appinfo.go`). Serves the darwin leaves only; the UI keeps to mygo |
 | `internal/audio/ring` | Bounded overwrite-oldest SPSC `Buffer` and multi-sink `Fanout` (`KeepNewest` trim, drop counters) |
 | `internal/audio/analyze` | Capture-block level and five-band Goertzel meter with a -50 dBFS noise gate, a floored per-band AGC, deadband smoothing, and a delayed frame ring for the Now Playing card |
-| `internal/audio/resample` | Linear 48 kHz → 44.1 kHz conversion for interleaved stereo int16 |
+| `internal/audio/resample` | The sender's sample pipeline for interleaved stereo int16: a bit-exact direct path with one-frame clock slips at 44.1 kHz, a 256-tap windowed-sinc arbitrary-rate → 44.1 kHz resampler, 10 ms underrun concealment, and 5 ms boundary fades (plus the original linear baseline) |
+| `internal/pcmdump` | Opt-in SAUNDO_PCM_DUMP raw tap of the pipeline input and encoder-bound output, with JSON metadata |
 | `internal/airplay/crypto` | Wire primitives: SHA-512/HMAC/HKDF, ChaCha20-Poly1305, X25519/Ed25519, SRP-6a, TLV8, bplist, Digest |
 | `internal/airplay/alac` | ALAC frame encoder: uncompressed frames for real audio and the compact compressed silence frame (`EncodeCompactSilence`) |
 | `internal/airplay/io` | Package `raopio`: the `IO` seam, event types, and the Go net `Host` |
