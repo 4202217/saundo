@@ -408,7 +408,7 @@ type Sender struct {
 	// lists every member's address for SETPEERS; empty means this receiver
 	// alone. Both are set by the group transport for a pair session.
 	groupUUID   string
-	timingPeers []string
+	timingPeers timingPeerList
 
 	authMethod                   device.Auth
 	family                       device.Family
@@ -506,7 +506,7 @@ func (s *Sender) SetGroupUUID(id string) { s.groupUUID = id }
 // SetTimingPeers lists every receiver address in the pair. SETPEERS announces
 // them together with the sender's own address.
 func (s *Sender) SetTimingPeers(hosts []string) {
-	s.timingPeers = append([]string(nil), hosts...)
+	s.timingPeers.hosts = append([]string(nil), hosts...)
 }
 
 // SetAuth describes how to reach the receiver before Start.

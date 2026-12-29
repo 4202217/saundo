@@ -114,7 +114,7 @@ flyout cannot move the preview away from the top display.
 | `internal/airplay/crypto` | Wire primitives: SHA-512/HMAC/HKDF, ChaCha20-Poly1305, X25519/Ed25519, SRP-6a, TLV8, bplist, Digest |
 | `internal/airplay/alac` | ALAC frame encoder: uncompressed frames for real audio and the compact compressed silence frame (`EncodeCompactSilence`) |
 | `internal/airplay/io` | Package `raopio`: the `IO` seam, event types, and the Go net `Host` |
-| `internal/airplay/sender` | The AP2/AP1 state machine: pairing (`pairing.go`), RTSP control (`rtsp.go`), session and event channel (`ap2.go`), host event dispatch and the dial token (`host_events.go`), the teardown guard (`teardown.go`), RTP/ALAC/pacing (`stream.go`), the stereo-to-mono channel mix (`channel.go`), live-edge start (`start_gate.go`), diagnostic counters (`stats.go`), and the SETUP-response Wi-Fi snapshot (`wifi.go`) |
+| `internal/airplay/sender` | The AP2/AP1 state machine: pairing (`pairing.go`), RTSP control (`rtsp.go`), session and event channel (`ap2.go`), host event dispatch and the dial token (`host_events.go`), the teardown guard (`teardown.go`), the SETPEERS/SETPEERSX peer announcement (`setpeers.go`), RTP/ALAC/pacing (`stream.go`), the stereo-to-mono channel mix (`channel.go`), live-edge start (`start_gate.go`), diagnostic counters (`stats.go`), and the SETUP-response Wi-Fi snapshot (`wifi.go`) |
 | `internal/airplay/ptp` | `Follower` for one receiver that keeps its own grandmaster (`ptp.go`), `Followers` for several standalone receivers over one shared socket pair (`followers.go`), sender-side `Master` for stereo pairs (`master.go`) |
 | `internal/airplay/creds` | HAP long-term credentials; DPAPI-protected JSON on Windows (`dpapi_windows.go`), Keychain-master-key AES-256-GCM on macOS (`dpapi_darwin.go`) |
 | `internal/airplay/device` | Receiver description, auth method, receiver family, the Mac model-identifier table (`macmodel.go`, `MacFormFor`/`MacModelName`), the four HomePod identifiers (`homepodmodel.go`, `HomePodModelName`), the Apple TV identifiers (`appletvmodel.go`, `AppleTVModelName`), and the top-display capability gate (`TopDisplayCapable`) used by the engine's lamp and stereo-group paths |
@@ -384,7 +384,7 @@ failure with a refused password is not retried: the sender marks it (`PasswordRe
    receiver password) → pair-verify → encrypted control channel →
    `GET /info` → session SETUP (a password-protected Mac answers 401 and
    gets the Digest replay) → event channel → `RECORD` → PTP readiness
-   (a standalone PTP receiver skips SETPEERS; a pair member still sends it) →
+   (a standalone PTP receiver skips SETPEERS; a pair member still sends it, or SETPEERSX on a mini 2) →
    stream SETUP → streaming.
 4. Capture starts, or the fanout attaches one ring per cohort member; the one
    `StartGate` waits for every member, trims every ring to the newest 50 ms

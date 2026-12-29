@@ -174,7 +174,7 @@ func (s *Sender) onPairingResponse(code int, headers map[string]string, body str
 		}
 		s.info("AP2 RECORD reply (%d), proceeding to stream SETUP", code)
 		if s.ptpClock != nil {
-			if len(s.timingPeers) > 0 {
+			if len(s.timingPeers.hosts) > 0 {
 				// A pair member still announces its peers on a PTP session.
 				// The 2026-11-16 run corrected the 2026-11-15 attribution:
 				// the receiver ignores SETPEERS for the top-display sync, so

@@ -362,6 +362,7 @@ type fakeReceiver struct {
 	sessionSetup      map[string]any
 	streamSetup       map[string]any
 	setPeersBody      []byte
+	setPeersXBody     []byte
 	encryptAfterReply bool
 	failAll           bool
 
@@ -542,6 +543,9 @@ func (f *fakeReceiver) dispatch(req request) {
 		f.reply(req, status, "", nil)
 	case req.method == "SETPEERS":
 		f.setPeersBody = append([]byte(nil), req.body...)
+		f.reply(req, 200, "", nil)
+	case req.method == "SETPEERSX":
+		f.setPeersXBody = append([]byte(nil), req.body...)
 		f.reply(req, 200, "", nil)
 	case req.method == "SET_PARAMETER":
 		f.setParams = append(f.setParams, req.headers["content-type"]+"\x00"+string(req.body))

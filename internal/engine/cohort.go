@@ -141,6 +141,7 @@ func (e *Engine) openCohort(p sessionPlan) (transport, error) {
 		s.SetAuth(pm.auth.method, pm.auth.airplay2, pm.auth.deviceID,
 			string(pm.auth.credsJSON), string(pm.auth.password))
 		s.SetFamily(pm.auth.family)
+		s.SetReceiverModel(pm.device.Model)
 		if pm.volumeSet {
 			s.SetVolume(pm.volume)
 		}

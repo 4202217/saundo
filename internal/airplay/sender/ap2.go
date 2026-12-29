@@ -152,37 +152,6 @@ func (s *Sender) sendAP2Record() {
 	s.sendAP2RTSP("RECORD", s.rtspURI(), "", nil)
 }
 
-// sendSetPeers announces the PTP peers before the stream SETUP. The receiver
-// includes itself in the list; the sender's address identifies its clock.
-func (s *Sender) sendSetPeers() {
-	hosts := s.timingPeers
-	if len(hosts) == 0 {
-		hosts = []string{s.hostIP}
-	}
-	peers := make([]any, 0, len(hosts)+1)
-	seen := make(map[string]bool, len(hosts)+1)
-	for _, host := range append(append([]string(nil), hosts...), s.localIP) {
-		if host == "" || seen[host] {
-			continue
-		}
-		seen[host] = true
-		peers = append(peers, host)
-	}
-	body, err := crypto.Encode(peers)
-	if err != nil {
-		s.fail("Could not build the SETPEERS plist")
-		return
-	}
-	s.pairStage = pairAP2SetPeers
-	if s.ptpClock != nil {
-		// SETPEERS is a no-op on a PTP session, and the receiver's clock is
-		// already running. Activate the follower with the request instead of
-		// waiting for the reply, so its three exchanges overlap the round trip.
-		s.ptpClock.Activate()
-	}
-	s.sendAP2RTSP("SETPEERS", s.rtspURI(), "application/x-apple-binary-plist", body)
-}
-
 func (s *Sender) sendAP2SetupStream() {
 	// HomePod clamps the shared secret to 32 bytes for the ChaCha key. A
 	// password-paired Mac uses the Events-Write key (pyatv's macOS profile).

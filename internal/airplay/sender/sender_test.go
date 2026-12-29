@@ -165,6 +165,7 @@ func TestStereoGroupSessionCarriesGroupUUIDAndPTPTimeline(t *testing.T) {
 	r.sender.SetGroupUUID(tsid)
 	r.sender.SetPTPClock(readyClock{})
 	r.sender.SetTimingPeers([]string{"192.168.1.20"})
+	r.sender.SetReceiverModel("AudioAccessory5,1")
 	rb, _ := fillRing(44100)
 	r.sender.AttachRing(rb)
 	r.start()
@@ -199,6 +200,75 @@ func TestStereoGroupSessionCarriesGroupUUIDAndPTPTimeline(t *testing.T) {
 	for _, want := range []string{"192.168.1.20", "192.168.1.10"} {
 		if !found[want] {
 			t.Fatalf("SETPEERS peers %v miss %q", list, want)
+		}
+	}
+}
+
+// TestMini2PairAnnouncesSetPeersX pins the SETPEERSX form: a HomePod mini 2
+// pair member needs the timing-peer dictionaries, with the sender's clock id
+// first and the receivers carrying none, while the verified mini keeps the
+// address-list SETPEERS above.
+func TestMini2PairAnnouncesSetPeersX(t *testing.T) {
+	r := newRig(t, modeTransient, device.AuthHAPTransient, true, nil)
+	r.sender.SetGroupUUID("00000000-0000-4000-8000-000000000000")
+	r.sender.SetPTPClock(readyClock{})
+	r.sender.SetTimingPeers([]string{"192.168.1.20"})
+	r.sender.SetReceiverModel("AudioAccessory11,1")
+	rb, _ := fillRing(44100)
+	r.sender.AttachRing(rb)
+	r.start()
+	r.advance(500 * time.Millisecond)
+	requireLaunched(t, r)
+
+	if len(r.rx.setPeersBody) != 0 {
+		t.Fatalf("mini 2 pair member sent bare SETPEERS: % x", r.rx.setPeersBody)
+	}
+	if len(r.rx.setPeersXBody) == 0 {
+		t.Fatal("mini 2 pair member sent no SETPEERSX")
+	}
+	decoded, err := crypto.Decode(r.rx.setPeersXBody)
+	if err != nil {
+		t.Fatalf("SETPEERSX body did not decode: %v", err)
+	}
+	list, ok := decoded.([]any)
+	if !ok || len(list) != 2 {
+		t.Fatalf("SETPEERSX body = %T len %d, want two peer dictionaries", decoded, len(list))
+	}
+	byHost := map[string]map[string]any{}
+	for _, item := range list {
+		peer, ok := item.(map[string]any)
+		if !ok {
+			t.Fatalf("SETPEERSX peer = %T, want a dictionary", item)
+		}
+		addrs, ok := peer["Addresses"].([]any)
+		if !ok || len(addrs) != 1 {
+			t.Fatalf("SETPEERSX addresses = %v, want one address", peer["Addresses"])
+		}
+		host, _ := addrs[0].(string)
+		byHost[host] = peer
+	}
+	sender := byHost["192.168.1.10"]
+	receiver := byHost["192.168.1.20"]
+	if sender == nil || receiver == nil {
+		t.Fatalf("SETPEERSX hosts = %v, want the sender and both pair hosts", byHost)
+	}
+	if sender["ID"] != r.rx.sessionSetup["sessionUUID"] {
+		t.Fatalf("SETPEERSX sender ID = %v, want the SETUP timingPeerInfo ID %v",
+			sender["ID"], r.rx.sessionSetup["sessionUUID"])
+	}
+	if sender["ClockID"] != int64(42) {
+		t.Fatalf("SETPEERSX sender ClockID = %v, want 42", sender["ClockID"])
+	}
+	if _, ok := receiver["ClockID"]; ok {
+		t.Fatalf("SETPEERSX receiver carried a ClockID: %v", receiver["ClockID"])
+	}
+	id, _ := receiver["ID"].(string)
+	if len(id) != 36 {
+		t.Fatalf("SETPEERSX receiver ID = %q, want a UUID", id)
+	}
+	for _, peer := range []map[string]any{sender, receiver} {
+		if peer["DeviceType"] != int64(0) || peer["SupportsClockPortMatchingOverride"] != false {
+			t.Fatalf("SETPEERSX peer fields = %v", peer)
 		}
 	}
 }

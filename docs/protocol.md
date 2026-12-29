@@ -97,9 +97,14 @@ Order (a wrong order usually produces "connected but silent" or a drop after 30 
    receiver's `eventPort`, and the receiver pushes events over it.
 5. `RECORD` with an empty body and standard RTSP headers; it goes after session SETUP and before stream SETUP.
 6. On a PTP session the receiver ignores SETPEERS: a standalone receiver skips
-   it, while a pair member still sends it before the stream SETUP. Activate the
-   PTP follower as soon as RECORD is answered and wait for the clock to be
-   ready (§7) before the stream SETUP.
+   it, while a pair member still sends it before the stream SETUP. A HomePod
+   mini 2 (`AudioAccessory11,1`) pair member sends `SETPEERSX` instead, an
+   array of timing-peer dictionaries (sender first with its ClockID and the
+   SETUP timingPeerInfo ID, receivers without ClockID), because a bare
+   SETPEERS never completes its PTP exchange (not yet verified here); all
+   other models keep the address-list SETPEERS. Activate the PTP follower as
+   soon as RECORD is answered and wait for the clock to be ready (§7) before
+   the stream SETUP.
 7. `SETUP` stream with the ALAC plist (table below).
 8. The response provides `dataPort` and `controlPort`. It may also carry `arrivalToRenderLatencyMs`, the receiver's own arrival-to-render latency in milliseconds. The value is diagnostic; it is not the sender's presentation latency and is not added to it. Do not send another RECORD; start streaming.
 
@@ -217,7 +222,7 @@ Used for receivers that accept it. A 20-byte sync packet (type `0xD4`) carries t
 HomePod software 27 and macOS receivers keep their own PTP grandmaster and silently ignore an NTP-timed stream: they accept an NTP session SETUP and RECORD, then never answer the stream SETUP. When those models advertise feature bit 41, or their features value did not parse (fail closed), the session runs PTP:
 
 - Session SETUP carries `timingProtocol: PTP`, `timingPeerInfo`, and `timingPeerList` with the sender's clock ID.
-- After RECORD, a standalone receiver activates the follower without a SETPEERS round trip; a pair member still announces its peers. The stream SETUP waits until the clock is ready either way.
+- After RECORD, a standalone receiver activates the follower without a SETPEERS round trip; a pair member still announces its peers (`SETPEERSX` on a HomePod mini 2 pair member, §4 step 6). The stream SETUP waits until the clock is ready either way.
 - The follower binds UDP 319 and 320, subscribes to Sync, Delay_Resp, and Announce (Follow_Up arrives paired with Sync without its own grant), answers peer-delay requests, and estimates the offset from Sync/Follow_Up pairs plus Delay_Resp. Readiness requires three exchanges over at least 250 ms with a fresh offset. If the ports are firewall-blocked, the session fails before the stream SETUP with a firewall hint.
 - The receiver's PTP clock is boot-relative, not Unix epoch; only the measured offset matters.
 - The handshake deadline extends to 30 seconds while waiting for the clock: after a 30-minute session the receiver needed more than 10 seconds to re-establish PTP.
@@ -245,7 +250,7 @@ A HomePod stereo pair is not one session:
 - Group members share `tsid`; `igl=1` marks the leader (`gcgl` only says the group contains its leader). Discovery collapses the members into one logical target, `stereo:<tsid>`, named from `gpn` (decode its RFC 1035 `\DDD` escapes first), leader first; the group is online only when both members are online.
 - Open one AP2 session **per member**; each session SETUP carries `groupUUID = tsid`.
 - The Now Playing control plane (track metadata, artwork, playback state) fans out to every member's session, like audio, timing, and volume. The follower's top display follows the pair's HomeKit/tightSync media-system sync, not its own session's artwork stream; the session's first light is the one image it takes from its own session. That first light is a one-shot race, so a pair member re-sends the current cover 2 s later (`internal/airplay/sender` `coverRetry`).
-- SETPEERS is not the display-sync seed. On a pair's PTP session the receiver treats SETPEERS as a no-op; the display sync comes from the HomeKit/tightSync media-system layer. The sender still sends it before the stream SETUP (the round trip hides inside the PTP wait, and the reply gates the stream SETUP on the clock's readiness). A standalone PTP receiver has no peers to announce and skips it: the follower activates at the RECORD reply, and the pair's per-member readiness still gates each stream SETUP (§7).
+- SETPEERS is not the display-sync seed. On a pair's PTP session the receiver treats SETPEERS as a no-op; the display sync comes from the HomeKit/tightSync media-system layer. The sender still sends it before the stream SETUP (the round trip hides inside the PTP wait, and the reply gates the stream SETUP on the clock's readiness). A HomePod mini 2 member uses the `SETPEERSX` timing-peer dictionary array described in §4. A standalone PTP receiver has no peers to announce and skips it: the follower activates at the RECORD reply, and the pair's per-member readiness still gates each stream SETUP (§7).
 - Capture fans out into one ring per member (`ring.Fanout`); the cohort reports streaming only when every member's session launched.
 - A session may hold 1..N targets, each one receiver or one pair. Every member of every target shares one `StartGate`, so one epoch covers a mixed NTP/PTP cohort; per-member latency comes from that target's registry key.
 - Adding a target while streaming rebuilds the whole cohort: every member reconnects and starts on one fresh epoch. The playing rooms hear a gap, which keeps one gate and one epoch per session.
