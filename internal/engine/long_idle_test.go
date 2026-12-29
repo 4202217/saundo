@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -189,6 +190,17 @@ func TestLongIdlePendingKeepsAReachableTargetPlaying(t *testing.T) {
 	if h.sessions != sessions {
 		t.Fatalf("sessions = %d, want no rebuild while a target is offline", h.sessions)
 	}
+
+	// The offline target returns: the pending rebuild fires on the next wake
+	// even though the reachable target kept pushing.
+	h.e.setDevices([]device.Device{onlineDevice(), b})
+	h.e.onWake()
+	if h.sessions != sessions+1 {
+		t.Fatalf("sessions = %d, want the pending rebuild once the target returned", h.sessions)
+	}
+	if h.e.longIdlePending {
+		t.Fatal("the pending rebuild stayed set after it fired")
+	}
 }
 
 // TestSilentIdleRebuildsBeforeTheNextAudibleBlock pins the proactive side:
@@ -264,5 +276,27 @@ func TestSilentIdleRebuildWaitsForAnOfflineTarget(t *testing.T) {
 	}
 	if h.sessions != 2 {
 		t.Fatalf("sessions = %d, want the pending rebuild", h.sessions)
+	}
+}
+
+// TestSilentIdleFailedRebuildIsNotASuccess pins the open-failure path: a
+// rebuild whose cohort cannot open clears the transport, and that is not a
+// completed rebuild.
+func TestSilentIdleFailedRebuildIsNotASuccess(t *testing.T) {
+	h := newHarness(t)
+	h.e.setDevices([]device.Device{onlineDevice()})
+	h.connect()
+	h.launch()
+	h.fake.pushing = false
+	h.e.silence.lastLoud.Store(h.now.UnixNano())
+	h.advance(longIdleRebuildAfter + time.Second)
+	h.e.newCohort = func(sessionPlan) (transport, error) {
+		return nil, errors.New("no route")
+	}
+	if h.e.rebuildAfterLongIdle() {
+		t.Fatal("a failed session open read as a completed rebuild")
+	}
+	if h.e.tr != nil {
+		t.Fatal("a failed session open left a transport behind")
 	}
 }

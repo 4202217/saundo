@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"saundo/internal/airplay/device"
 	"saundo/internal/capture"
 )
 
@@ -239,6 +240,38 @@ func TestLatencyRestartRestoresMuteWhenTheNewSessionFails(t *testing.T) {
 	}
 	if _, err := os.Stat(h.e.muteGuardPath()); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("a failed restart kept the guard: %v", err)
+	}
+}
+
+// TestResumeReleasesTheHeldMuteWhenTheRetryWaits pins the limit of the wake
+// hold: the wake closes the session and keeps the mute for the rebuild, but
+// when the retry can only wait for the receiver, the mute must not outlive
+// the session that owned it.
+func TestResumeReleasesTheHeldMuteWhenTheRetryWaits(t *testing.T) {
+	h := newHarness(t)
+	m := newFakeMuter()
+	useMuter(h, m)
+	h.e.setsValue.MuteLocalOnConnect = true
+	pair := testPair("P", "AudioAccessory5,1")
+	h.e.setDevices([]device.Device{pair})
+	h.e.handleCommand(command{kind: cmdConnect, deviceID: pair.ID})
+	h.launch()
+	h.settleMute(t, MuteLocalActive)
+	if !m.muted["default-ep"] {
+		t.Fatal("precondition: the endpoint is not muted")
+	}
+
+	// The machine sleeps with the pair connected; after the wake the pair has
+	// not re-announced, so the retry waits for it.
+	pair.Online = false
+	pair.Members[0].Online = false
+	pair.Members[1].Online = false
+	h.e.setDevices([]device.Device{pair})
+	h.e.onSystemResume()
+	h.e.attemptReconnect()
+	h.settleMute(t, MuteLocalWaiting)
+	if m.muted["default-ep"] {
+		t.Fatal("the wake held the connection mute while the retry waits for the pair")
 	}
 }
 

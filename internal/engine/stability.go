@@ -157,7 +157,7 @@ func (e *Engine) logClockDiag(now time.Time) {
 	// content: a glitch that entered the stream before capture shows there
 	// and nowhere else. A negative delta after a counter reset reports 0.
 	capFPS := -1.0
-	dc, sil := int64(-1), int64(-1)
+	dc, sil := int64(0), int64(0)
 	if e.capture != nil {
 		cs := e.capture.Stats()
 		frames := cs.Frames

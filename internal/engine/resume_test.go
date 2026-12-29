@@ -72,6 +72,44 @@ func TestSystemResumeRestartsAStoppedRetry(t *testing.T) {
 	}
 }
 
+// TestSystemResumeRestartsAStoppedRetryWithoutATransport pins the other
+// state a wake can find: the session was already closed when the ladder ran
+// out, so no transport is left, and the wake must still restart the retry.
+func TestSystemResumeRestartsAStoppedRetryWithoutATransport(t *testing.T) {
+	h := newHarness(t)
+	h.addDeviceOnline()
+	h.connect()
+	h.launch()
+
+	h.fake.state = sender.StateIdle
+	h.e.onClosed()
+	for _, d := range []time.Duration{time.Second, 2 * time.Second, 5 * time.Second, 10 * time.Second, 15 * time.Second} {
+		h.advance(d)
+		h.e.attemptReconnect()
+		h.fake.launch(false, "Device refused")
+	}
+	if h.e.life.reconnectWanted || h.e.lastErrorKey != ErrReconnectStopped {
+		t.Fatalf("precondition: wanted=%v key=%q", h.e.life.reconnectWanted, h.e.lastErrorKey)
+	}
+	h.e.closeSession(false)
+	if h.e.tr != nil {
+		t.Fatal("precondition: the transport is still live")
+	}
+	before := h.sessions
+
+	h.e.onSystemResume()
+	if got := h.e.life.reconnectNum; got != 0 {
+		t.Fatalf("the resume did not restart the ladder: attempts=%d", got)
+	}
+	if !h.e.life.reconnectWanted || !h.e.life.reconnectAt.Equal(h.now) {
+		t.Fatalf("retry not armed fresh: wanted=%v due=%s", h.e.life.reconnectWanted, h.e.life.reconnectAt.Sub(h.now))
+	}
+	h.e.attemptReconnect()
+	if h.sessions != before+1 {
+		t.Fatalf("sessions = %d, want %d after the resume", h.sessions, before+1)
+	}
+}
+
 // TestOfflinePairRefusalKeepsTheRetryAlive pins the ladder rule: a stereo
 // pair that is merely offline is a wait, not a failed attempt. After a resume
 // the pair can take far longer to re-announce than the whole ladder, so each

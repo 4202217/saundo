@@ -41,6 +41,9 @@ func (e *Engine) attemptReconnect() {
 	}
 	keys := e.pruneWanted(e.life.wantedKeys)
 	if len(keys) == 0 {
+		// The session is over while the wait goes on; the connection mute
+		// must not outlive it (a wake-triggered rebuild holds the mute).
+		e.restoreLocalMute()
 		// The wait is indefinite by design; the log line is not. Throttle it
 		// so a device that never returns logs once a minute, not every 5 s.
 		e.life.reconnectAt = e.now().Add(5 * time.Second)
@@ -58,6 +61,7 @@ func (e *Engine) attemptReconnect() {
 		if errors.Is(err, errAwaitInput) {
 			// The prompt is already set. Waiting for the user is not a
 			// failure; the retry resumes when the user acts.
+			e.restoreLocalMute()
 			e.logf("reconnect: %s needs the user's input; waiting", key)
 			e.publish()
 			return
@@ -92,6 +96,9 @@ func (e *Engine) attemptReconnect() {
 // refusal is a real attempt and keeps the backoff.
 func (e *Engine) settleReconnectRefusal(msg string, err error) {
 	if targetUnavailable(err) {
+		// The session is over while the retry waits for the receiver to
+		// return; the connection mute must not outlive it.
+		e.restoreLocalMute()
 		if e.lastOfflineLogAt.IsZero() || e.now().Sub(e.lastOfflineLogAt) >= time.Minute {
 			e.lastOfflineLogAt = e.now()
 			e.logf("%s; waiting for it", msg)

@@ -89,7 +89,7 @@ func (e *Engine) rebuildOnResume(loud time.Time) bool {
 	e.logf("long idle %s: rebuilding the session on resume", gap.Round(time.Second))
 	e.life.userRebuild()
 	e.rebuildSession()
-	return e.tr != old
+	return e.tr != nil && e.tr != old
 }
 
 // rebuildWhileSilent refreshes the session while the source stays silent. The
@@ -127,7 +127,7 @@ func (e *Engine) rebuildWhileSilent(now time.Time) bool {
 	e.logf("long idle %s: rebuilding the session while silent", now.Sub(e.lastLoudSeen).Round(time.Second))
 	e.life.autoRebuild()
 	e.rebuildSession()
-	if e.tr == old {
+	if e.tr == nil || e.tr == old {
 		e.life.silentRebuildAt = now.Add(longIdleRebuildAfter)
 		return false
 	}
@@ -144,11 +144,14 @@ func (e *Engine) rebuildPendingLongIdle() bool {
 		e.longIdlePendingLog = false
 		return false
 	}
-	if e.tr.Pushing() || e.tr.WaitingForPin() {
+	if e.tr.WaitingForPin() {
 		e.longIdlePending = false
 		e.longIdlePendingLog = false
 		return false
 	}
+	// A reachable target may have resumed and started pushing while this
+	// intent waited; that does not satisfy the rebuild for the target that
+	// has only now become addressable.
 	missing, offline, ok := e.sessionAddressable()
 	if !ok {
 		if !e.longIdlePendingLog {

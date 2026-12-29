@@ -245,27 +245,26 @@ func (e *Engine) autoConnectSet(flagged []string) (keys []string, views map[stri
 	return keys, views, pending, held
 }
 
-// comboRelationshipKnown reports whether discovery has spoken about the
-// combo's members this session. A member seen on its own proves it no longer
-// plays in a pair; a member claimed by an official pair makes the target
-// Invalid before this runs. An all-manual combo needs no network answer
-// because no pair can claim a local key. Anything else is unknown.
+// comboRelationshipKnown reports whether discovery has spoken about every
+// member of the combo this session. A member seen on its own proves it no
+// longer plays in a pair; a member claimed by an official pair makes the
+// target Invalid before this runs. An all-manual combo needs no network
+// answer because no pair can claim a local key. Any unseen or unresolved
+// member leaves the relationship unknown.
 func (e *Engine) comboRelationshipKnown(t receivers.Target) bool {
-	known := true
 	for _, m := range t.Entry.Members {
 		mt, found := e.target(m.ID)
 		if !found {
-			continue
+			return false
 		}
 		if mt.Entry.IsManual() {
 			continue
 		}
-		known = false
-		if mt.Seen {
-			return true
+		if !mt.Seen {
+			return false
 		}
 	}
-	return known
+	return true
 }
 
 // comboSuccessor resolves the official pair named by the merged row when it is

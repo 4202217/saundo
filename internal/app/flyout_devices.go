@@ -1,6 +1,7 @@
 package app
 
 import (
+	"strconv"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -204,10 +205,11 @@ func (a *App) pairSwitchesSession(d device.Device) bool {
 	}
 	want := make(map[string]bool, len(d.Members))
 	for _, m := range d.Members {
-		if m.ID == "" {
+		ident := pairMemberIdentity(m)
+		if ident == "" {
 			return false
 		}
-		want[m.ID] = true
+		want[ident] = true
 	}
 	covered := make(map[string]bool, len(want))
 	for _, key := range a.snap.ActiveTargets {
@@ -221,7 +223,7 @@ func (a *App) pairSwitchesSession(d device.Device) bool {
 		}
 		all := true
 		for _, m := range members {
-			if !want[m.ID] {
+			if !want[pairMemberIdentity(m)] {
 				all = false
 				break
 			}
@@ -230,10 +232,22 @@ func (a *App) pairSwitchesSession(d device.Device) bool {
 			continue
 		}
 		for _, m := range members {
-			covered[m.ID] = true
+			covered[pairMemberIdentity(m)] = true
 		}
 	}
 	return len(covered) == len(want)
+}
+
+// pairMemberIdentity is the engine's receiver identity for the overlap check:
+// the device id when it has one, else the dialed endpoint.
+func pairMemberIdentity(d device.Device) string {
+	if d.ID != "" {
+		return d.ID
+	}
+	if d.Host != "" && d.Port != 0 {
+		return d.Host + ":" + strconv.Itoa(int(d.Port))
+	}
+	return ""
 }
 
 // rowSubtitle is a plain row's second line: a target the engine is working on

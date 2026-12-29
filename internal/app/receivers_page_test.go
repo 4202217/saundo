@@ -957,3 +957,33 @@ func TestComboCreateRefusesAnIncompleteForm(t *testing.T) {
 		t.Fatalf("error = %q, want the pick hint", a.receiverDialog.comboError)
 	}
 }
+
+// TestPairSwitchesSessionMatchesByEndpointWithoutIDs pins the UI mirror of
+// the engine's supersede check: a member with no device ID still identifies
+// by its host and port, so the Switch label matches the engine's swap.
+func TestPairSwitchesSessionMatchesByEndpointWithoutIDs(t *testing.T) {
+	a := previewApp()
+	a.snap.ActiveTargets = []string{"combo:1", "AA:00"}
+	a.snap.Receivers = []receivers.View{
+		{Key: "combo:1", Entry: receivers.Entry{Key: "combo:1"}, Device: device.Device{
+			ID: "combo:1", StereoID: "combo-tsid",
+			Members: []device.Device{
+				{Host: "192.168.1.20", Port: 7000},
+				{Host: "192.168.1.21", Port: 7000},
+			},
+		}},
+		{Key: "AA:00", Entry: receivers.Entry{Key: "AA:00"}, Device: device.Device{
+			ID: "AA:00", Host: "192.168.1.30", Port: 7000,
+		}},
+	}
+	pair := device.Device{
+		ID: "stereo:1", StereoID: "1",
+		Members: []device.Device{
+			{Host: "192.168.1.20", Port: 7000},
+			{Host: "192.168.1.21", Port: 7000},
+		},
+	}
+	if !a.pairSwitchesSession(pair) {
+		t.Fatal("pair with endpoint-only members did not match the live combo")
+	}
+}

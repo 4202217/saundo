@@ -101,6 +101,10 @@ const (
 	// becomes an audible pad once the cushion is low.
 	threadPriorityTimeCritical = 15
 
+	// threadPriorityErrorReturn is GetThreadPriority's failure value. The
+	// undo must not write it back as a priority.
+	threadPriorityErrorReturn = 0x7fffffff
+
 	initBuffer100ns = 200000 // 20 ms, AirFlash's shared-mode loopback buffer
 )
 
@@ -188,6 +192,7 @@ func raiseCaptureThreadPriority() (restore func()) {
 		return func() {}
 	}
 	prev, _, _ := procGetThreadPriority.Call(cur)
+	prevValid := int32(prev) != threadPriorityErrorReturn
 	name, err := syscall.UTF16PtrFromString("Audio")
 	var task uint32
 	taskHandle := uintptr(0)
@@ -203,7 +208,9 @@ func raiseCaptureThreadPriority() (restore func()) {
 			procAvRevertMmThreadCharacteristics.Call(taskHandle)
 			return
 		}
-		procSetThreadPriority.Call(cur, prev)
+		if prevValid {
+			procSetThreadPriority.Call(cur, prev)
+		}
 	}
 }
 

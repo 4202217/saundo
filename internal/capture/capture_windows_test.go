@@ -309,11 +309,18 @@ func TestTheCaptureThreadRunsTimeCritical(t *testing.T) {
 	before, _, _ := procGetThreadPriority.Call(cur)
 
 	restore := raiseCaptureThreadPriority()
+	restored := false
+	defer func() {
+		if !restored {
+			restore()
+		}
+	}()
 	raised, _, _ := procGetThreadPriority.Call(cur)
 	if int32(raised) <= int32(before) {
 		t.Fatalf("capture thread priority = %d, want above the original %d", int32(raised), int32(before))
 	}
 	restore()
+	restored = true
 	after, _, _ := procGetThreadPriority.Call(cur)
 	if after != before {
 		t.Fatalf("restore left priority %d, want the original %d", after, before)

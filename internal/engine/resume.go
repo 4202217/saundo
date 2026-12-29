@@ -20,7 +20,10 @@ func (e *Engine) onSystemResume() {
 		return
 	}
 	if e.tr == nil {
-		if e.life.reconnectWanted {
+		// A retry armed before the sleep restarts here, and so does one that
+		// gave up its ladder before the sleep: the wake is a new network. A
+		// password prompt is waiting for the user, not for the network.
+		if e.life.reconnectWanted || (e.reconnectShouldRetry() && len(e.life.wantedKeys) > 0 && !e.passwordRequired) {
 			e.life.resumeRetry(e.now())
 			e.logf("system resumed: retrying the connection now")
 			e.publish()

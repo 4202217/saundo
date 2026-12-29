@@ -766,7 +766,7 @@ func (e *Engine) connectResolved(key string) {
 		// targets' members: the user is switching from the row that covered
 		// those speakers (a combo the official pair superseded) to this one,
 		// so the plan swaps the covered targets for it in one rebuild.
-		if swapped, ok := e.plan.supersede(t); ok && action == connectAdd {
+		if swapped, ok := e.plan.supersede(t); ok {
 			e.logf("cohort: %s replaces the targets covering its members", t.Device.Name)
 			keys = swapped
 		} else {

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"saundo/internal/airplay/device"
+	"saundo/internal/airplay/sender"
 	"saundo/internal/receivers"
 )
 
@@ -63,6 +64,26 @@ func TestComboAutoConnectWaitsForTheDiscoveryAnswer(t *testing.T) {
 	}
 	if got := h.plan.keys(); len(got) != 1 || got[0] != key {
 		t.Fatalf("plan = %v, want the combo alone", got)
+	}
+}
+
+// TestComboAutoConnectWaitsForEveryMember pins the per-member rule: one
+// member advertising standalone does not release a combo while the other
+// member's stereo state is still unknown.
+func TestComboAutoConnectWaitsForEveryMember(t *testing.T) {
+	h, _ := flaggedCombo(t)
+	first := onlineDevice()
+	first.Name = "HomePod L"
+	h.e.setDevices([]device.Device{first})
+	if h.e.maybeAutoConnect() {
+		t.Fatal("auto-connect launched the combo on one member's answer")
+	}
+	if h.sessions != 0 {
+		t.Fatalf("sessions = %d, want none while one member is unknown", h.sessions)
+	}
+	h.e.setDevices(comboDevices())
+	if h.sessions != 1 {
+		t.Fatalf("sessions = %d, want the combo launched once both members answered", h.sessions)
 	}
 }
 
@@ -182,6 +203,25 @@ func TestConnectSwitchesTheSupersededComboForTheOfficialPair(t *testing.T) {
 	h.e.handleCommand(command{kind: cmdConnect, deviceID: pair.ID})
 	if h.sessions != before+1 {
 		t.Fatalf("sessions = %d, want one rebuild for the switch", h.sessions)
+	}
+	if got := h.plan.keys(); len(got) != 1 || got[0] != pair.ID {
+		t.Fatalf("plan after the switch = %v, want the official pair alone", got)
+	}
+}
+
+// TestConnectSwitchesTheSupersededComboWhileHandshaking pins the same swap
+// while the combo has not reached streaming: the click replaces the
+// handshaking cohort instead of reading as already in the session.
+func TestConnectSwitchesTheSupersededComboWhileHandshaking(t *testing.T) {
+	h, comboKey := linkCombo(t)
+	h.e.handleCommand(command{kind: cmdConnect, deviceID: comboKey})
+	h.fake.state = sender.StateConnecting
+	pair := officialPair()
+	h.e.setDevices([]device.Device{pair})
+	before := h.sessions
+	h.e.handleCommand(command{kind: cmdConnect, deviceID: pair.ID})
+	if h.sessions != before+1 {
+		t.Fatalf("sessions = %d, want one rebuild for the handshake switch", h.sessions)
 	}
 	if got := h.plan.keys(); len(got) != 1 || got[0] != pair.ID {
 		t.Fatalf("plan after the switch = %v, want the official pair alone", got)
