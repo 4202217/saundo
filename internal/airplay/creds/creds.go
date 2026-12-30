@@ -1,5 +1,6 @@
 // Package creds carries the HAP long-term pairing credentials and persists
-// them encrypted with Windows DPAPI.
+// them encrypted with the OS secret store: DPAPI on Windows, a Keychain-held
+// master key on macOS.
 package creds
 
 import (
@@ -150,9 +151,9 @@ func (s *Store) Delete(deviceID string) error {
 	return s.writeAll(all)
 }
 
-// passwordKeyPrefix namespaces receiver passwords inside the same DPAPI
-// file the HAP long-term keys use. Old builds never look up these keys, so
-// the map stays forward and backward compatible.
+// passwordKeyPrefix namespaces receiver passwords inside the same encrypted
+// credential file the HAP long-term keys use. Old builds never look up these
+// keys, so the map stays forward and backward compatible.
 const passwordKeyPrefix = "password:"
 
 func passwordKey(deviceID string) string { return passwordKeyPrefix + deviceID }
@@ -197,9 +198,9 @@ func (s *Store) DeletePassword(deviceID string) error {
 }
 
 // HasPassword reports whether a password exists for the receiver. The
-// engine keeps this projection so the merge does not decrypt DPAPI per row.
-// A failed read keeps the last good map: a transient I/O failure or a locked
-// Keychain must not read as "no password" and re-pair the receiver.
+// engine keeps this projection so the merge does not decrypt credentials per
+// row. A failed read keeps the last good map: a transient I/O failure or a
+// locked Keychain must not read as "no password" and re-pair the receiver.
 func (s *Store) HasPassword(deviceID string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()

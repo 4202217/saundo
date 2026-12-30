@@ -4,17 +4,17 @@ package capture
 
 import "errors"
 
-// Endpoints is unsupported off Windows.
+// Endpoints is unsupported outside Windows and macOS.
 func Endpoints() ([]Endpoint, error) {
 	return nil, errors.New("capture: unsupported on this platform")
 }
 
-// DefaultEndpoint is unsupported off Windows.
+// DefaultEndpoint is unsupported outside Windows and macOS.
 func DefaultEndpoint() (Endpoint, error) {
 	return Endpoint{}, errors.New("capture: unsupported on this platform")
 }
 
-// Start is unsupported off Windows.
+// Start is unsupported outside Windows and macOS.
 func Start(cfg Config) (*Source, error) {
 	return nil, errors.New("capture: unsupported on this platform")
 }
@@ -49,11 +49,11 @@ func SetProcessMuted(bool) error {
 }
 
 // AppCaptureSupported reports whether per-application capture enumeration is
-// available on this platform. It is false off Windows, so callers skip the
-// per-app picker instead of surfacing an empty list.
+// available on this platform. It is false outside Windows and macOS, so
+// callers skip the per-app picker instead of surfacing an empty list.
 func AppCaptureSupported() bool { return false }
 
-// AudioApplications is unsupported off Windows.
+// AudioApplications is unsupported outside Windows and macOS.
 func AudioApplications() ([]AppInfo, error) {
 	return nil, errors.New("capture: unsupported on this platform")
 }

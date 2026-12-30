@@ -19,7 +19,7 @@ Scope: every string in `cmd/saundo/locales/en.json` and `cmd/saundo/locales/zh-C
 | A target's stereo side | channel | left channel, right channel, or stereo as the receiver row's word; the channel segment and the combo layout use the short left and right |
 | A receiver on the machine running saundo | local | this device, this Mac as the chip |
 
-The receiver is the product concept. The flyout section head and the settings page use the same word. A Windows audio endpoint is named system audio, never receiver or device. A receiver on this machine is never a target. `Local` as a receiver label appears only on its row; the mute-local copy uses `local output` for the computer's audio output.
+The receiver is the product concept. The flyout section head and the settings page use the same word. An audio endpoint is named system audio, never receiver or device. A receiver on this machine is never a target. `Local` as a receiver label appears only on its row; the mute-local copy uses `local output` for the computer's audio output.
 
 The ambient light is turned off with `Turn off ambient light` and on with `Turn on ambient light`. Do not name the act of switching it off any other way.
 

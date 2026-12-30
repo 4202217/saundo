@@ -7,8 +7,8 @@ vulnerability reporting:
 
 https://github.com/4202217/saundo/security/advisories/new
 
-Include the version, the Windows version, the receiver, and the steps to
-reproduce. Please do not include receiver passwords, pairing keys, or other
+Include the version, the Windows or macOS version, the receiver, and the steps
+to reproduce. Please do not include receiver passwords, pairing keys, or other
 users' data.
 
 ## Scope

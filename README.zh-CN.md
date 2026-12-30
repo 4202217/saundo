@@ -12,7 +12,7 @@ HomePod、HomePod mini、Mac 和 Apple TV，这台 Mac 或电脑的声音，托�
 
 [![Listed on Awesome MyGo](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/saundo)
 
-**[下载](https://github.com/4202217/saundo/releases/latest)** &nbsp;·&nbsp; **[问题反馈](https://github.com/4202217/saundo/issues)** &nbsp;·&nbsp; **[文档](docs/verification.md)** &nbsp;·&nbsp; [English](README.md) · **简体中文**
+**[下载](https://github.com/4202217/saundo/releases/latest)** &nbsp;·&nbsp; **[问题反馈](https://github.com/4202217/saundo/issues)** &nbsp;·&nbsp; **[文档](#文档)** &nbsp;·&nbsp; [English](README.md) · **简体中文**
 
 <br>
 

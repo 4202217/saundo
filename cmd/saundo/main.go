@@ -1,4 +1,4 @@
-// Command saundo streams Windows system audio to AirPlay 2 receivers.
+// Command saundo streams Windows and macOS system audio to AirPlay 2 receivers.
 package main
 
 import (
